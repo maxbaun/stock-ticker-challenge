@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"stock-ticker-challenge/internal/alphavantage"
@@ -57,6 +58,7 @@ func newAlphaVantageClient(cfg alphaVantageConfig, logger *slog.Logger, metrics 
 		Metrics:           metrics.Upstream(),
 		Name:              alphavantage.UPSTREAM_NAME,
 		Settings:          cfg.Retry,
+		Transport:         alphavantage.NewRateLimitTransport(http.DefaultTransport),
 		WaitBeforeAttempt: limiter.Wait,
 	})
 	if err != nil {
