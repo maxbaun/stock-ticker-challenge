@@ -268,6 +268,56 @@ func Test_setField(t *testing.T) {
 		assert.ErrorContains(t, err, "invalid syntax")
 	})
 
+	t.Run("sets a list from values separated by commas", func(t *testing.T) {
+		var value []string
+		field := reflect.ValueOf(&value).Elem()
+
+		err := setField(field, "MSFT,AAPL")
+
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"MSFT", "AAPL"}, value)
+	})
+
+	t.Run("removes spaces and empty items from a list", func(t *testing.T) {
+		var value []string
+		field := reflect.ValueOf(&value).Elem()
+
+		err := setField(field, "MSFT, AAPL ,")
+
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"MSFT", "AAPL"}, value)
+	})
+
+	t.Run("sets a list with one item", func(t *testing.T) {
+		var value []string
+		field := reflect.ValueOf(&value).Elem()
+
+		err := setField(field, "MSFT")
+
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"MSFT"}, value)
+	})
+
+	t.Run("returns an error for a list with no items", func(t *testing.T) {
+		var value []string
+		field := reflect.ValueOf(&value).Elem()
+
+		err := setField(field, ",")
+
+		assert.EqualError(t, err, "the list has no items")
+		assert.Nil(t, value)
+	})
+
+	t.Run("returns an error for a list of a type that is not string", func(t *testing.T) {
+		var value []int
+		field := reflect.ValueOf(&value).Elem()
+
+		err := setField(field, "1,2")
+
+		assert.EqualError(t, err, "unsupported field type: slice")
+		assert.Nil(t, value)
+	})
+
 	t.Run("Should set as a string", func(t *testing.T) {
 		var value string
 		field := reflect.ValueOf(&value).Elem()
@@ -324,6 +374,29 @@ func TestLoadFromEnvironment(t *testing.T) {
 		assert.Equal(t, "postgres://localhost", target.DatabaseURL)
 		assert.Equal(t, 8080, target.Port)
 		assert.Equal(t, true, target.Debug)
+	})
+
+	t.Run("sets a list field from a variable with values separated by commas", func(t *testing.T) {
+		var target struct {
+			AllowedSymbols []string `env:"CONFIG_TEST_ALLOWED_SYMBOLS"`
+		}
+		t.Setenv("CONFIG_TEST_ALLOWED_SYMBOLS", "MSFT, AAPL,GOOGL")
+
+		err := LoadFromEnvironment(&target)
+
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"MSFT", "AAPL", "GOOGL"}, target.AllowedSymbols)
+	})
+
+	t.Run("names the variable when a list has no items", func(t *testing.T) {
+		var target struct {
+			AllowedSymbols []string `env:"CONFIG_TEST_ALLOWED_SYMBOLS"`
+		}
+		t.Setenv("CONFIG_TEST_ALLOWED_SYMBOLS", " , ")
+
+		err := LoadFromEnvironment(&target)
+
+		assert.EqualError(t, err, "failed to set field AllowedSymbols from env CONFIG_TEST_ALLOWED_SYMBOLS: the list has no items")
 	})
 
 	t.Run("returns an error that names a field with no env tag", func(t *testing.T) {
@@ -441,9 +514,9 @@ func TestLoadFromEnvironment(t *testing.T) {
 
 	t.Run("returns an error for a field type that it cannot set", func(t *testing.T) {
 		var target struct {
-			Items []string `env:"CONFIG_TEST_ITEMS"`
+			Items []int `env:"CONFIG_TEST_ITEMS"`
 		}
-		t.Setenv("CONFIG_TEST_ITEMS", "first,second")
+		t.Setenv("CONFIG_TEST_ITEMS", "1,2")
 
 		err := LoadFromEnvironment(&target)
 
