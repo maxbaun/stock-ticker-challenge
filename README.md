@@ -252,16 +252,6 @@ BASE_URL=http://localhost:5000 ./tests/load.sh
 `RATE` and `DURATION` change the rate and the time, for example
 `DURATION=90s ./tests/load.sh`.
 
-Result on 2026-12-10, minikube with the Docker driver, 1 replica with
-`cpu: 250m` and `memory: 128Mi`:
-
-| Run | Requests | Requests each second | p99 | Failed |
-|---|---|---|---|---|
-| Steady load, 60s | 60,002 | 997 | 0.75ms | 0% |
-| `kubectl rollout restart` during the load, 90s | 90,002 | 1000 | 0.74ms | 0% |
-
-The pod used about 160m CPU and 16 MiB of memory.
-
 ## Metrics
 
 Prometheus reads the metrics on port `5002` at `/`.
