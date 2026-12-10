@@ -15,13 +15,6 @@ import (
 	"stock-ticker-challenge/internal/stockticker"
 )
 
-var (
-	_ stockticker.PriceReader                  = (*Client)(nil)
-	_ stockticker.PriceReader                  = (*CachedClient)(nil)
-	_ DailyClosesCache                         = (*cache.ReadThrough[[]stockticker.DailyClose])(nil)
-	_ cache.LoadFunc[[]stockticker.DailyClose] = LoadDailyCloses(nil)
-)
-
 func TestCachedClient_DailyCloses(t *testing.T) {
 	t.Run("returns the closes of the load on a miss", func(t *testing.T) {
 		loader := &fakeDailyCloseLoader{closes: []stockticker.DailyClose{

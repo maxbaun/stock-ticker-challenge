@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 )
 
 var ErrSymbolNotFound = errors.New("the symbol does not exist")
@@ -16,6 +17,7 @@ type PriceReader interface {
 
 type Summary struct {
 	Symbol              Symbol
+	AsOf                time.Time
 	DailyCloses         []DailyClose
 	AverageClosingPrice float64
 }
@@ -46,6 +48,7 @@ func (service *Service) Summary(ctx context.Context, symbol Symbol, days NumberO
 
 	return Summary{
 		Symbol:              symbol,
+		AsOf:                lastDays[0].Date,
 		DailyCloses:         lastDays,
 		AverageClosingPrice: averageClosingPrice(lastDays),
 	}, nil

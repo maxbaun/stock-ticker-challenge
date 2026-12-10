@@ -789,27 +789,16 @@ func TestReadThrough_Get_DebugLogs(t *testing.T) {
 }
 
 func TestSettings(t *testing.T) {
-	t.Run("returns an error that names the time to live when it is not set", func(t *testing.T) {
+	t.Run("loads the defaults, and they are valid", func(t *testing.T) {
 		var serviceConfig struct {
 			UsersCache Settings `envPrefix:"USERS_CACHE_"`
 		}
-
-		err := config.LoadFromEnvironment(&serviceConfig)
-
-		assert.EqualError(t, err, "USERS_CACHE_TIME_TO_LIVE is not set in the environment")
-	})
-
-	t.Run("loads the time to live and the defaults, and they are valid", func(t *testing.T) {
-		var serviceConfig struct {
-			UsersCache Settings `envPrefix:"USERS_CACHE_"`
-		}
-		t.Setenv("USERS_CACHE_TIME_TO_LIVE", "5m")
 
 		err := config.LoadFromEnvironment(&serviceConfig)
 
 		require.NoError(t, err)
 		assert.Equal(t, Settings{
-			TimeToLive:   5 * time.Minute,
+			TimeToLive:   time.Hour,
 			LoadTimeout:  12 * time.Second,
 			StoreTimeout: time.Second,
 		}, serviceConfig.UsersCache)

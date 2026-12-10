@@ -24,7 +24,7 @@ func TestNewLimiter(t *testing.T) {
 	t.Run("returns an error when the name is empty", func(t *testing.T) {
 		limiter, err := NewLimiter(Config{
 			Metrics:  &recordingMetrics{},
-			Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+			Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 		})
 
 		assert.Nil(t, limiter)
@@ -33,9 +33,9 @@ func TestNewLimiter(t *testing.T) {
 
 	t.Run("returns an error when the requests per second is 0", func(t *testing.T) {
 		limiter, err := NewLimiter(Config{
-			Name:     "alpha-vantage",
 			Metrics:  &recordingMetrics{},
-			Settings: Settings{RequestsPerSecond: 0, Burst: 1},
+			Name:     "alpha-vantage",
+			Settings: Settings{Burst: 1, RequestsPerSecond: 0},
 		})
 
 		assert.Nil(t, limiter)
@@ -44,9 +44,9 @@ func TestNewLimiter(t *testing.T) {
 
 	t.Run("returns an error when the requests per second is less than 0", func(t *testing.T) {
 		limiter, err := NewLimiter(Config{
-			Name:     "alpha-vantage",
 			Metrics:  &recordingMetrics{},
-			Settings: Settings{RequestsPerSecond: -1, Burst: 1},
+			Name:     "alpha-vantage",
+			Settings: Settings{Burst: 1, RequestsPerSecond: -1},
 		})
 
 		assert.Nil(t, limiter)
@@ -55,9 +55,9 @@ func TestNewLimiter(t *testing.T) {
 
 	t.Run("returns an error when the burst is 0", func(t *testing.T) {
 		limiter, err := NewLimiter(Config{
-			Name:     "alpha-vantage",
 			Metrics:  &recordingMetrics{},
-			Settings: Settings{RequestsPerSecond: 1, Burst: 0},
+			Name:     "alpha-vantage",
+			Settings: Settings{Burst: 0, RequestsPerSecond: 1},
 		})
 
 		assert.Nil(t, limiter)
@@ -67,7 +67,7 @@ func TestNewLimiter(t *testing.T) {
 	t.Run("returns an error when the metrics are nil", func(t *testing.T) {
 		limiter, err := NewLimiter(Config{
 			Name:     "alpha-vantage",
-			Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+			Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 		})
 
 		assert.Nil(t, limiter)
@@ -79,9 +79,9 @@ func TestLimiter_Wait(t *testing.T) {
 	t.Run("returns at once for the first call", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  &recordingMetrics{},
-				Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 
@@ -96,9 +96,9 @@ func TestLimiter_Wait(t *testing.T) {
 	t.Run("waits 1 second for the second call at 1 request each second", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  &recordingMetrics{},
-				Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 			require.NoError(t, limiter.Wait(context.Background()))
@@ -114,9 +114,9 @@ func TestLimiter_Wait(t *testing.T) {
 	t.Run("returns at once for 2 calls when the burst is 2", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  &recordingMetrics{},
-				Settings: Settings{RequestsPerSecond: 1, Burst: 2},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 2, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 
@@ -133,9 +133,9 @@ func TestLimiter_Wait(t *testing.T) {
 	t.Run("returns the context error when the context ends during the wait", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  &recordingMetrics{},
-				Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 			require.NoError(t, limiter.Wait(context.Background()))
@@ -155,9 +155,9 @@ func TestLimiter_Wait(t *testing.T) {
 	t.Run("returns an error at once when the wait would go past the context deadline", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  &recordingMetrics{},
-				Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 			require.NoError(t, limiter.Wait(context.Background()))
@@ -176,9 +176,9 @@ func TestLimiter_Wait(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			metrics := &recordingMetrics{}
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  metrics,
-				Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 
@@ -196,9 +196,9 @@ func TestLimiter_Wait(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			metrics := &recordingMetrics{}
 			limiter, err := NewLimiter(Config{
-				Name:     "alpha-vantage",
 				Metrics:  metrics,
-				Settings: Settings{RequestsPerSecond: 1, Burst: 1},
+				Name:     "alpha-vantage",
+				Settings: Settings{Burst: 1, RequestsPerSecond: 1},
 			})
 			require.NoError(t, err)
 			require.NoError(t, limiter.Wait(context.Background()))
