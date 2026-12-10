@@ -91,6 +91,21 @@ Returns the name of the service.
 **Responses:**
 - `200`: The value of `SERVICE_NAME`, for example `stock-ticker-challenge-api`.
 
+### Symbol format
+
+A symbol is 1 to 10 letters or digits, with up to 2 suffixes. Each suffix is
+1 to 5 letters or digits, after a dot or a hyphen.
+
+| Example | Type |
+|---|---|
+| `MSFT` | US stock |
+| `BRK.B`, `BRK-B` | share class |
+| `TSCO.LON`, `600104.SHH` | stock on an exchange outside the US |
+| `ABR-P-D`, `MIMO-WS-A` | preferred share, warrant |
+
+Find a symbol with the Alpha Vantage
+[Search endpoint](https://www.alphavantage.co/documentation/#symbolsearch).
+
 ## Configuration
 
 All settings come from environment variables. Durations use Go syntax, for
