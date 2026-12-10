@@ -109,6 +109,53 @@ func TestClient_DailyCloses(t *testing.T) {
 		assert.ErrorIs(t, err, ErrRequestRejected)
 	})
 
+	t.Run("returns ErrRateLimited with the text of Alpha Vantage for a 429", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			response.WriteHeader(http.StatusTooManyRequests)
+			_, _ = response.Write([]byte(RATE_LIMIT_INFORMATION_BODY))
+		}))
+		defer server.Close()
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
+
+		assert.ErrorIs(t, err, ErrRateLimited)
+		assert.ErrorIs(t, err, ErrRequestRejected)
+		assert.True(t, strings.HasPrefix(err.Error(), "Alpha Vantage rejected the request: rate limited: Thank you for using Alpha Vantage!"), err.Error())
+		assert.NotContains(t, err.Error(), "test-key")
+	})
+
+	t.Run("removes the API key from the text of Alpha Vantage", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			response.WriteHeader(http.StatusTooManyRequests)
+			_, _ = response.Write([]byte(`{"Information": "We have detected your API key as test-key and our standard API rate limit is 25 requests per day."}`))
+		}))
+		defer server.Close()
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
+
+		assert.ErrorIs(t, err, ErrRateLimited)
+		assert.EqualError(t, err, "Alpha Vantage rejected the request: rate limited: We have detected your API key as <api-key> and our standard API rate limit is 25 requests per day.")
+	})
+
+	t.Run("returns ErrRequestRejected with the text of Alpha Vantage for other Information", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			_, _ = response.Write([]byte(PREMIUM_INFORMATION_BODY))
+		}))
+		defer server.Close()
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
+
+		assert.ErrorIs(t, err, ErrRequestRejected)
+		assert.NotErrorIs(t, err, ErrRateLimited)
+		assert.Contains(t, err.Error(), "This is a premium endpoint")
+	})
+
 	t.Run("returns ErrSymbolNotFound for an Error Message body", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			_, _ = response.Write([]byte(`{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for TIME_SERIES_DAILY."}`))
@@ -275,6 +322,22 @@ func TestClient_DailyCloses_Metrics(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Equal(t, []string{"ResponseNotValid alpha-vantage"}, metrics.calls)
+	})
+
+	t.Run("counts a 429 with a rate-limit body as rejected", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			response.WriteHeader(http.StatusTooManyRequests)
+			_, _ = response.Write([]byte(RATE_LIMIT_INFORMATION_BODY))
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.ErrorIs(t, err, ErrRateLimited)
+		assert.Equal(t, []string{"ResponseRejected alpha-vantage"}, metrics.calls)
 	})
 
 	t.Run("does not count a status that is not 200", func(t *testing.T) {

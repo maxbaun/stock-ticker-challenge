@@ -91,7 +91,7 @@ sequenceDiagram
 | Package | Job |
 |---|---|
 | `stockticker` | Product rules: the symbol, the number of days, the newest closes, the average, the HTTP handler, and the background refresher. |
-| `alphavantage` | The Alpha Vantage API: the request, the JSON, and errors in a 200 body. |
+| `alphavantage` | The Alpha Vantage API: the request, the JSON, and errors in a 200 body. A rate limit in a 200 body becomes a 429, so it is retried. |
 | `cache` | Read-through cache. One load for each key when many requests miss at the same time. |
 | `httpretry`, `httplimit` | Retries with backoff, and a rate limit that waits before each attempt. |
 
@@ -286,8 +286,8 @@ Recommended Alertmanager alerts:
 | Slow API | `histogram_quantile(0.99, sum by (le, route) (rate(http_server_request_duration_seconds_bucket[5m]))) > 2` for 10m | p99 request time is more than 2s. |
 | Unhealthy check | `health_check_healthy == 0` for 5m | A health check fails. |
 | Upstream failures | `sum by (upstream) (rate(upstream_requests_total{result="failed"}[5m])) > 0` for 10m | Upstream requests fail after retries. |
-| Upstream rate limit | `sum by (upstream) (rate(upstream_request_attempts_total{status="429"}[15m])) > 0` | The upstream returns 429. |
-| Upstream rejects requests | `sum by (upstream) (rate(upstream_responses_total{result="rejected"}[5m])) > 0` for 5m | The API key is not valid, or the quota is used up. |
+| Upstream rate limit | `sum by (upstream) (rate(upstream_request_attempts_total{status="429"}[15m])) > 0` | The upstream returns 429, or Alpha Vantage sends its rate-limit message in a 200 body. Each one is retried. |
+| Upstream rejects requests | `sum by (upstream) (rate(upstream_responses_total{result="rejected"}[5m])) > 0` for 5m | A request is rejected after all retries: the daily quota is used up, the API key is not valid, or the endpoint needs a premium key. The log has the text of Alpha Vantage. |
 | Upstream quota almost used | `sum by (upstream) (increase(upstream_request_attempts_total{upstream="alpha-vantage"}[24h])) > 20` for 5m | More than 80% of the daily quota is used. 25 is the free quota. Change 20 to 80% of the quota of your key. |
 | Stock prices are old | `max by (symbol) (stock_price_age_seconds) > 432000` for 1h | The newest close is more than 5 days old. A weekend and a holiday give at most 4 days. |
 | Cache load failures | `sum by (cache) (rate(cache_loads_total{result="failure"}[10m])) > 0` for 15m | Cache loads fail. |

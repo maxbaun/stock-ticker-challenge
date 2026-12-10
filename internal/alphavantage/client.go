@@ -9,18 +9,23 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"stock-ticker-challenge/internal/stockticker"
 )
 
 const (
+	API_KEY_REPLACEMENT    = "<api-key>"
 	MAXIMUM_DAILY_DAYS     = 100
 	MAXIMUM_RESPONSE_BYTES = 1 << 20
 	UPSTREAM_NAME          = "alpha-vantage"
 )
 
-var ErrRequestRejected = errors.New("Alpha Vantage rejected the request")
+var (
+	ErrRequestRejected = errors.New("Alpha Vantage rejected the request")
+	ErrRateLimited     = fmt.Errorf("%w: rate limited", ErrRequestRejected)
+)
 
 type Metrics interface {
 	ResponseSucceeded(upstream string)
@@ -72,7 +77,7 @@ func (client *Client) DailyCloses(ctx context.Context, symbol stockticker.Symbol
 	}
 	defer response.Body.Close()
 
-	if response.StatusCode != http.StatusOK {
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusTooManyRequests {
 		return nil, fmt.Errorf("Alpha Vantage returned status %d", response.StatusCode)
 	}
 
@@ -81,7 +86,7 @@ func (client *Client) DailyCloses(ctx context.Context, symbol stockticker.Symbol
 		return nil, fmt.Errorf("read the Alpha Vantage response: %w", err)
 	}
 
-	closes, err := dailyClosesFromBody(body)
+	closes, err := dailyClosesFromBody(body, client.apiKey)
 	client.countResponse(err)
 
 	return closes, err
@@ -100,7 +105,7 @@ func (client *Client) countResponse(err error) {
 	}
 }
 
-func dailyClosesFromBody(body []byte) ([]stockticker.DailyClose, error) {
+func dailyClosesFromBody(body []byte, apiKey string) ([]stockticker.DailyClose, error) {
 	if len(body) > MAXIMUM_RESPONSE_BYTES {
 		return nil, fmt.Errorf("the Alpha Vantage response is more than %d bytes", MAXIMUM_RESPONSE_BYTES)
 	}
@@ -110,13 +115,18 @@ func dailyClosesFromBody(body []byte) ([]stockticker.DailyClose, error) {
 		return nil, fmt.Errorf("decode the Alpha Vantage response: %w", err)
 	}
 
+	decoded.Information = withoutAPIKey(decoded.Information, apiKey)
+	decoded.Note = withoutAPIKey(decoded.Note, apiKey)
+
 	return dailyClosesFrom(decoded)
 }
 
 func dailyClosesFrom(decoded dailyTimeSeriesResponse) ([]stockticker.DailyClose, error) {
 	switch {
-	case decoded.Information != "", decoded.Note != "":
-		return nil, ErrRequestRejected
+	case isRateLimit(decoded):
+		return nil, fmt.Errorf("%w: %s", ErrRateLimited, decoded.Information+decoded.Note)
+	case decoded.Information != "":
+		return nil, fmt.Errorf("%w: %s", ErrRequestRejected, decoded.Information)
 	case decoded.ErrorMessage != "", len(decoded.TimeSeries) == 0:
 		return nil, stockticker.ErrSymbolNotFound
 	}
@@ -137,4 +147,12 @@ func dailyClosesFrom(decoded dailyTimeSeriesResponse) ([]stockticker.DailyClose,
 	}
 
 	return closes, nil
+}
+
+func withoutAPIKey(text string, apiKey string) string {
+	if apiKey == "" {
+		return text
+	}
+
+	return strings.ReplaceAll(text, apiKey, API_KEY_REPLACEMENT)
 }
