@@ -19,13 +19,14 @@ type Logger interface {
 }
 
 type Metrics struct {
-	logger      Logger
-	registry    *prometheus.Registry
-	health      *Health
-	httpServer  *HTTPServer
-	upstream    *Upstream
-	cache       *Cache
-	stockTicker *StockTicker
+	logger       Logger
+	registry     *prometheus.Registry
+	health       *Health
+	httpServer   *HTTPServer
+	upstream     *Upstream
+	cache        *Cache
+	stockTicker  *StockTicker
+	priceRefresh *PriceRefresh
 }
 
 func New(logger Logger) *Metrics {
@@ -36,13 +37,14 @@ func New(logger Logger) *Metrics {
 	)
 
 	return &Metrics{
-		logger:      logger,
-		registry:    registry,
-		health:      newHealth(registry),
-		httpServer:  newHTTPServer(registry),
-		upstream:    newUpstream(registry),
-		cache:       newCache(registry),
-		stockTicker: newStockTicker(registry),
+		logger:       logger,
+		registry:     registry,
+		health:       newHealth(registry),
+		httpServer:   newHTTPServer(registry),
+		upstream:     newUpstream(registry),
+		cache:        newCache(registry),
+		stockTicker:  newStockTicker(registry),
+		priceRefresh: newPriceRefresh(registry),
 	}
 }
 

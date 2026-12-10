@@ -89,6 +89,40 @@ func TestRun(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("starts with the price refresher", func(t *testing.T) {
+		setRequiredEnvironment(t)
+		t.Setenv("API_PORT", "0")
+		t.Setenv("HEALTH_PORT", "0")
+		t.Setenv("METRICS_PORT", "0")
+		t.Setenv("ENDPOINT_REMOVAL_DELAY", "0s")
+		t.Setenv("ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL", "30m")
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		err := run(ctx)
+
+		assert.NoError(t, err)
+	})
+
+	t.Run("returns an error when the refresh interval is not less than the time to live", func(t *testing.T) {
+		setRequiredEnvironment(t)
+		t.Setenv("ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL", "1h")
+
+		err := run(context.Background())
+
+		assert.EqualError(t, err, "config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL must be less than ALPHA_VANTAGE_CACHE_TIME_TO_LIVE")
+	})
+
+	t.Run("returns an error when the refresh interval is set and the cache is off", func(t *testing.T) {
+		setRequiredEnvironment(t)
+		t.Setenv("ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL", "30m")
+		t.Setenv("ALPHA_VANTAGE_CACHE_ENABLED", "false")
+
+		err := run(context.Background())
+
+		assert.EqualError(t, err, "config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL needs ALPHA_VANTAGE_CACHE_ENABLED=true")
+	})
+
 	t.Run("returns an error when SYMBOL is not valid", func(t *testing.T) {
 		setRequiredEnvironment(t)
 		t.Setenv("SYMBOL", "MSFT&apikey=x")

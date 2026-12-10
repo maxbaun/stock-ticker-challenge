@@ -76,9 +76,44 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("config: NDAYS: %w", err)
 	}
 
-	priceReader, err := newPriceReader(cfg.AlphaVantage, logger, metrics)
+	if err := cfg.AlphaVantage.validate(); err != nil {
+		return err
+	}
+
+	alphaVantageClient, err := newAlphaVantageClient(cfg.AlphaVantage, logger, metrics)
 	if err != nil {
 		return err
+	}
+
+	var priceReader stockticker.PriceReader = alphaVantageClient
+	components := []lifecycle.Component{}
+	var livenessChecks, readinessChecks []health.Check
+
+	if cfg.AlphaVantage.CacheEnabled {
+		cachedClient, err := newCachedClient(cfg.AlphaVantage, alphaVantageClient, logger, metrics)
+		if err != nil {
+			return err
+		}
+		priceReader = cachedClient
+
+		if cfg.AlphaVantage.CacheRefreshInterval > 0 {
+			refresher, err := stockticker.NewRefresher(stockticker.RefresherConfig{
+				Interval:  cfg.AlphaVantage.CacheRefreshInterval,
+				Logger:    logger.With("component", "price-refresher"),
+				Metrics:   metrics.PriceRefresh(),
+				Refresher: cachedClient,
+				Symbols:   []stockticker.Symbol{symbol},
+			})
+			if err != nil {
+				return err
+			}
+
+			components = append(components, lifecycle.Component{Name: "price-refresher", Run: refresher.Run})
+			livenessChecks = append(livenessChecks, health.CheckFunction{Name: "price-refresher", Function: refresher.LastPassIsRecent})
+			readinessChecks = append(readinessChecks, health.CheckFunction{Name: "price-refresher", Function: refresher.PricesLoaded})
+		}
+	} else {
+		logger.Info("cache off, each request calls Alpha Vantage")
 	}
 
 	stockTicker := stockticker.NewHandler(stockticker.HandlerConfig{
@@ -93,8 +128,8 @@ func run(ctx context.Context) error {
 	api := http.NewServeMux()
 	registerRoutes(api, cfg, stockTicker)
 
-	liveness := health.New(logger.With("component", "livez"), cfg.HealthCheckTimeout, metrics.Health())
-	readiness := health.New(logger.With("component", "readyz"), cfg.HealthCheckTimeout, metrics.Health())
+	liveness := health.New(logger.With("component", "livez"), cfg.HealthCheckTimeout, metrics.Health(), livenessChecks...)
+	readiness := health.New(logger.With("component", "readyz"), cfg.HealthCheckTimeout, metrics.Health(), readinessChecks...)
 
 	apiLogger := logger.With("component", "api")
 
@@ -130,9 +165,11 @@ func run(ctx context.Context) error {
 		Settings:        cfg.HTTPServer,
 	}
 
-	return lifecycle.Run(runCtx, logger,
+	components = append(components,
 		lifecycle.Component{Name: "api", Run: apiServer.Run},
 		lifecycle.Component{Name: "health", Run: healthServer.Run},
 		lifecycle.Component{Name: "metrics", Run: metricsServer.Run},
 	)
+
+	return lifecycle.Run(runCtx, logger, components...)
 }
