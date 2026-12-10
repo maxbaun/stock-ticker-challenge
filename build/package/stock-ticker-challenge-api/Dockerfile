@@ -1,16 +1,6 @@
-FROM golang:1.27.5-alpine AS base
+FROM golang:1.27.5-alpine AS builder
 
 RUN apk add -U --no-cache git
-
-FROM base AS dev
-
-RUN go install github.com/cespare/reflex@v0.3.2
-
-WORKDIR /app
-
-CMD ["reflex", "-c", "build/package/stock-ticker-challenge-api/reflex.conf"]
-
-FROM base AS builder
 
 WORKDIR /build
 
