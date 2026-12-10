@@ -8,7 +8,7 @@ Go HTTP service. It runs in Kubernetes.
 
 ### Local development
 
-Docker Compose is necessary.
+Docker is necessary.
 
 The service needs an Alpha Vantage API key. Get a free key at
 https://www.alphavantage.co/support/#api-key.
@@ -18,7 +18,12 @@ cp .env.example .env     # then set ALPHA_VANTAGE_API_KEY in .env
 make dev
 ```
 
-The API is on `http://localhost:5000`. A change to a `.go` file restarts it.
+`make dev` builds the image and runs it. It is the same image that
+`make deploy` and CI use.
+
+The API is on `http://localhost:5000`. After a code change, run `make dev`
+again. Ctrl+C stops the container at once, because `.env.example` sets
+`ENDPOINT_REMOVAL_DELAY=0s`.
 
 ```bash
 curl http://localhost:5000/stock-ticker

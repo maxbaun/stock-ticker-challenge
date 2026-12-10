@@ -6,8 +6,10 @@ IMAGE_VERSION ?= latest
 build:
 	docker build -f build/package/$(APP)/Dockerfile -t $(APP):$(IMAGE_VERSION) .
 
-dev:
-	docker compose up --build
+dev: build
+	docker run --rm --name $(APP) --env-file .env \
+		-p 5000:5000 -p 5001:5001 -p 5002:5002 \
+		$(APP):$(IMAGE_VERSION)
 
 deploy: build
 	minikube image load $(APP):$(IMAGE_VERSION)
