@@ -23,6 +23,8 @@ type Metrics struct {
 	registry   *prometheus.Registry
 	health     *Health
 	httpServer *HTTPServer
+	upstream   *Upstream
+	cache      *Cache
 }
 
 func New(logger Logger) *Metrics {
@@ -37,6 +39,8 @@ func New(logger Logger) *Metrics {
 		registry:   registry,
 		health:     newHealth(registry),
 		httpServer: newHTTPServer(registry),
+		upstream:   newUpstream(registry),
+		cache:      newCache(registry),
 	}
 }
 
