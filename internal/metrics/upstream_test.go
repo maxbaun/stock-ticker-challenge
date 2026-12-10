@@ -264,3 +264,28 @@ func TestUpstream_ResponseNotValid(t *testing.T) {
 		assert.NoError(t, err)
 	})
 }
+
+func TestUpstream_RateLimitWaited(t *testing.T) {
+	t.Run("records the wait duration", func(t *testing.T) {
+		metrics := New(discardLogger{})
+
+		metrics.Upstream().RateLimitWaited("alpha-vantage", time.Second)
+
+		expected := `
+			# HELP upstream_rate_limit_wait_seconds Time that an attempt to an upstream waits for the rate limit before it is sent.
+			# TYPE upstream_rate_limit_wait_seconds histogram
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="0"} 0
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="0.5"} 0
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="1"} 1
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="2"} 1
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="4"} 1
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="8"} 1
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="16"} 1
+			upstream_rate_limit_wait_seconds_bucket{upstream="alpha-vantage",le="+Inf"} 1
+			upstream_rate_limit_wait_seconds_sum{upstream="alpha-vantage"} 1
+			upstream_rate_limit_wait_seconds_count{upstream="alpha-vantage"} 1
+		`
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "upstream_rate_limit_wait_seconds")
+		assert.NoError(t, err)
+	})
+}

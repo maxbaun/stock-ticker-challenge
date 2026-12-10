@@ -40,7 +40,8 @@ type Config struct {
 	RandomJitterFactor func() float64
 	Retryable          func(response *http.Response, err error) bool
 	Settings
-	Transport http.RoundTripper
+	Transport         http.RoundTripper
+	WaitBeforeAttempt func(ctx context.Context) error
 }
 
 func NewClient(config Config) (*http.Client, error) {

@@ -1251,6 +1251,209 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	})
 }
 
+func TestRetryTransport_RoundTrip_WaitBeforeAttempt(t *testing.T) {
+	t.Run("calls the wait once before each attempt", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
+			waits := 0
+			client, err := NewClient(Config{
+				Name:      "orders-api",
+				Transport: upstream,
+				Settings: Settings{
+					MaximumAttempts: 3,
+					AttemptTimeout:  time.Second,
+					InitialBackoff:  time.Second,
+					MaximumBackoff:  time.Minute,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+				WaitBeforeAttempt: func(context.Context) error {
+					waits++
+					return nil
+				},
+			})
+			require.NoError(t, err)
+			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
+			require.NoError(t, err)
+
+			_, err = client.Do(request)
+
+			require.NoError(t, err)
+			assert.Len(t, upstream.requests, 3)
+			assert.Equal(t, 3, waits)
+		})
+	})
+
+	t.Run("starts the attempt timeout after the wait", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			upstream := transportFunc(func(request *http.Request) (*http.Response, error) {
+				select {
+				case <-request.Context().Done():
+					return nil, request.Context().Err()
+				case <-time.After(2 * time.Second):
+					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: request}, nil
+				}
+			})
+			metrics := &recordingMetrics{}
+			client, err := NewClient(Config{
+				Name:      "orders-api",
+				Transport: upstream,
+				Settings: Settings{
+					MaximumAttempts: 1,
+					AttemptTimeout:  3 * time.Second,
+					InitialBackoff:  time.Second,
+					MaximumBackoff:  time.Minute,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: metrics,
+				WaitBeforeAttempt: func(context.Context) error {
+					time.Sleep(5 * time.Second)
+					return nil
+				},
+			})
+			require.NoError(t, err)
+			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
+			require.NoError(t, err)
+
+			response, err := client.Do(request)
+
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusOK, response.StatusCode)
+			assert.Equal(t, []recordedRequest{{outcome: "completed", attempts: 1, duration: 7 * time.Second}}, metrics.requests)
+		})
+	})
+
+	t.Run("sends no request, returns the error and records a failed request when the wait fails", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
+			waitErr := errors.New("rate: Wait(n=1) would exceed context deadline")
+			metrics := &recordingMetrics{}
+			client, err := NewClient(Config{
+				Name:      "orders-api",
+				Transport: upstream,
+				Settings: Settings{
+					MaximumAttempts: 3,
+					AttemptTimeout:  time.Second,
+					InitialBackoff:  time.Second,
+					MaximumBackoff:  time.Minute,
+				},
+				Logger:            &recordingLogger{},
+				Metrics:           metrics,
+				WaitBeforeAttempt: func(context.Context) error { return waitErr },
+			})
+			require.NoError(t, err)
+			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
+			require.NoError(t, err)
+
+			_, err = client.Do(request)
+
+			assert.ErrorIs(t, err, waitErr)
+			assert.Empty(t, upstream.requests)
+			assert.Equal(t, []recordedRequest{{outcome: "failed", attempts: 0}}, metrics.requests)
+		})
+	})
+
+	t.Run("returns the wait error with the number of attempts when the wait before a retry fails", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
+			waitErr := errors.New("rate: Wait(n=1) would exceed context deadline")
+			waits := 0
+			client, err := NewClient(Config{
+				Name:      "orders-api",
+				Transport: upstream,
+				Settings: Settings{
+					MaximumAttempts: 3,
+					AttemptTimeout:  time.Second,
+					InitialBackoff:  time.Second,
+					MaximumBackoff:  time.Minute,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+				WaitBeforeAttempt: func(context.Context) error {
+					waits++
+					if waits == 3 {
+						return waitErr
+					}
+
+					return nil
+				},
+			})
+			require.NoError(t, err)
+			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
+			require.NoError(t, err)
+
+			_, err = client.Do(request)
+
+			assert.ErrorIs(t, err, waitErr)
+			assert.EqualError(t, err, "Get \"http://upstream.example/query\": after 2 attempts: rate: Wait(n=1) would exceed context deadline")
+			assert.Len(t, upstream.requests, 2)
+		})
+	})
+
+	t.Run("records a canceled request when the wait fails because the request context ended", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
+			metrics := &recordingMetrics{}
+			client, err := NewClient(Config{
+				Name:      "orders-api",
+				Transport: upstream,
+				Settings: Settings{
+					MaximumAttempts: 3,
+					AttemptTimeout:  time.Second,
+					InitialBackoff:  time.Second,
+					MaximumBackoff:  time.Minute,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: metrics,
+				WaitBeforeAttempt: func(ctx context.Context) error {
+					<-ctx.Done()
+					return ctx.Err()
+				},
+			})
+			require.NoError(t, err)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			time.AfterFunc(500*time.Millisecond, cancel)
+			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
+			require.NoError(t, err)
+
+			_, err = client.Do(request)
+
+			assert.ErrorIs(t, err, context.Canceled)
+			assert.Empty(t, upstream.requests)
+			assert.Equal(t, []recordedRequest{{outcome: "canceled", attempts: 0, duration: 500 * time.Millisecond}}, metrics.requests)
+		})
+	})
+
+	t.Run("sends with no wait when the wait is nil", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
+			client, err := NewClient(Config{
+				Name:      "orders-api",
+				Transport: upstream,
+				Settings: Settings{
+					MaximumAttempts: 3,
+					AttemptTimeout:  time.Second,
+					InitialBackoff:  time.Second,
+					MaximumBackoff:  time.Minute,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+			})
+			require.NoError(t, err)
+			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
+			require.NoError(t, err)
+
+			start := time.Now()
+			response, err := client.Do(request)
+
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusOK, response.StatusCode)
+			assert.Equal(t, time.Duration(0), time.Since(start))
+		})
+	})
+}
+
 func TestRetryTransport_RoundTrip_DebugLogs(t *testing.T) {
 	t.Run("logs each attempt when it is sent and its result, and the result of the request", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {

@@ -26,6 +26,12 @@ func (transport *retryTransport) sendWithRetryLoop(request *http.Request) (respo
 	host := request.URL.Host
 
 	for attempt := 1; ; attempt++ {
+		if transport.config.WaitBeforeAttempt != nil {
+			if err := transport.config.WaitBeforeAttempt(request.Context()); err != nil {
+				return nil, attempt - 1, false, errorWithAttemptCount(err, attempt-1)
+			}
+		}
+
 		body := request.Body
 		if attempt > 1 && request.GetBody != nil {
 			var err error
@@ -192,7 +198,7 @@ func describeResponseFailure(response *http.Response, err error) string {
 }
 
 func errorWithAttemptCount(err error, attempts int) error {
-	if err == nil || attempts == 1 {
+	if err == nil || attempts <= 1 {
 		return err
 	}
 
