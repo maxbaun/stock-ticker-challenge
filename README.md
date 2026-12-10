@@ -134,3 +134,30 @@ Prometheus reads the metrics on port `5002` at `/`.
 | `http_server_panics_total` | counter | `route` | Handler panics. |
 | `health_check_healthy` | gauge | `check` | Health check result: `1` or `0`. |
 | `health_check_duration_seconds` | histogram | `check` | Health check time. |
+| `upstream_requests_total` | counter | `upstream`, `result` | Upstream requests, after retries. |
+| `upstream_request_duration_seconds` | histogram | `upstream` | Upstream request time, with retries. |
+| `upstream_request_attempts_per_request` | histogram | `upstream` | Attempts per upstream request. |
+| `upstream_request_attempts_total` | counter | `upstream`, `status` | Upstream attempts. |
+| `upstream_request_attempt_duration_seconds` | histogram | `upstream` | Upstream attempt time. |
+| `cache_requests_total` | counter | `cache`, `result` | Cache reads. |
+| `cache_loads_total` | counter | `cache`, `result` | Cache loads. |
+| `cache_load_duration_seconds` | histogram | `cache` | Cache load time. |
+| `cache_evictions_total` | counter | `cache` | Cache evictions. |
+| `cache_entries` | gauge | `cache` | Cache keys. |
+| `cache_store_errors_total` | counter | `cache`, `operation`, `reason` | Failed cache store reads and writes. `reason` is `timeout` or `error`. |
+
+### Alerting
+
+Recommended Alertmanager alerts:
+
+| Alert | Condition | Meaning |
+|---|---|---|
+| Handler panic | `increase(http_server_panics_total[5m]) > 0` | A handler panicked. |
+| Server errors | `sum(rate(http_server_requests_total{status=~"5.."}[5m])) / sum(rate(http_server_requests_total[5m])) > 0.05` for 10m | More than 5% of requests fail. |
+| Slow API | `histogram_quantile(0.99, sum by (le, route) (rate(http_server_request_duration_seconds_bucket[5m]))) > 2` for 10m | p99 request time is more than 2s. |
+| Unhealthy check | `health_check_healthy == 0` for 5m | A health check fails. |
+| Upstream failures | `sum by (upstream) (rate(upstream_requests_total{result="failed"}[5m])) > 0` for 10m | Upstream requests fail after retries. |
+| Upstream rate limit | `sum by (upstream) (rate(upstream_request_attempts_total{status="429"}[15m])) > 0` | The upstream returns 429. |
+| Cache load failures | `sum by (cache) (rate(cache_loads_total{result="failure"}[10m])) > 0` for 15m | Cache loads fail. |
+| Cache store errors | `sum by (cache, operation, reason) (rate(cache_store_errors_total[5m])) > 0` for 10m | The cache store is slow or fails. |
+| Low cache hit ratio | `sum(rate(cache_requests_total{result="hit"}[1h])) / sum(rate(cache_requests_total[1h])) < 0.5` | Fewer than 50% of cache reads are hits. |
