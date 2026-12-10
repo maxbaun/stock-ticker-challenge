@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"log/slog"
+	"time"
 
 	"stock-ticker-challenge/internal/alphavantage"
 	"stock-ticker-challenge/internal/cache"
@@ -15,15 +17,32 @@ import (
 const DAILY_CLOSES_CACHE_NAME = "alpha-vantage-daily-closes"
 
 type alphaVantageConfig struct {
-	Cache        cache.Settings        `envPrefix:"CACHE_"`
-	CacheEnabled bool                  `default:"true" env:"CACHE_ENABLED"`
-	CacheStore   memorystore.Settings  `envPrefix:"CACHE_"`
-	Client       alphavantage.Settings `envPrefix:""`
-	RateLimit    httplimit.Settings    `envPrefix:"RATE_LIMIT_"`
-	Retry        httpretry.Settings    `envPrefix:"RETRY_"`
+	Cache                cache.Settings        `envPrefix:"CACHE_"`
+	CacheEnabled         bool                  `default:"true" env:"CACHE_ENABLED"`
+	CacheRefreshInterval time.Duration         `env:"CACHE_REFRESH_INTERVAL" optional:"true"`
+	CacheStore           memorystore.Settings  `envPrefix:"CACHE_"`
+	Client               alphavantage.Settings `envPrefix:""`
+	RateLimit            httplimit.Settings    `envPrefix:"RATE_LIMIT_"`
+	Retry                httpretry.Settings    `envPrefix:"RETRY_"`
 }
 
-func newPriceReader(cfg alphaVantageConfig, logger *slog.Logger, metrics *metrics.Metrics) (stockticker.PriceReader, error) {
+func (cfg alphaVantageConfig) validate() error {
+	if cfg.CacheRefreshInterval == 0 {
+		return nil
+	}
+
+	if !cfg.CacheEnabled {
+		return errors.New("config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL needs ALPHA_VANTAGE_CACHE_ENABLED=true")
+	}
+
+	if cfg.CacheRefreshInterval >= cfg.Cache.TimeToLive {
+		return errors.New("config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL must be less than ALPHA_VANTAGE_CACHE_TIME_TO_LIVE")
+	}
+
+	return nil
+}
+
+func newAlphaVantageClient(cfg alphaVantageConfig, logger *slog.Logger, metrics *metrics.Metrics) (*alphavantage.Client, error) {
 	limiter, err := httplimit.NewLimiter(httplimit.Config{
 		Metrics:  metrics.Upstream(),
 		Name:     alphavantage.UPSTREAM_NAME,
@@ -44,13 +63,10 @@ func newPriceReader(cfg alphaVantageConfig, logger *slog.Logger, metrics *metric
 		return nil, err
 	}
 
-	client := alphavantage.NewClient(httpClient, cfg.Client.BaseURL, cfg.Client.APIKey, metrics.Upstream())
+	return alphavantage.NewClient(httpClient, cfg.Client.BaseURL, cfg.Client.APIKey, metrics.Upstream()), nil
+}
 
-	if !cfg.CacheEnabled {
-		logger.Info("cache off, each request calls Alpha Vantage")
-		return client, nil
-	}
-
+func newCachedClient(cfg alphaVantageConfig, client *alphavantage.Client, logger *slog.Logger, metrics *metrics.Metrics) (*alphavantage.CachedClient, error) {
 	store, err := memorystore.New[[]stockticker.DailyClose](memorystore.Config{
 		Logger:   logger.With("component", "cache-store"),
 		Metrics:  metrics.Cache(),

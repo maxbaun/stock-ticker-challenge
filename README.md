@@ -90,7 +90,7 @@ sequenceDiagram
 
 | Package | Job |
 |---|---|
-| `stockticker` | Product rules: the symbol, the number of days, the newest closes, the average, and the HTTP handler. |
+| `stockticker` | Product rules: the symbol, the number of days, the newest closes, the average, the HTTP handler, and the background refresher. |
 | `alphavantage` | The Alpha Vantage API: the request, the JSON, and errors in a 200 body. |
 | `cache` | Read-through cache. One load for each key when many requests miss at the same time. |
 | `httpretry`, `httplimit` | Retries with backoff, and a rate limit that waits before each attempt. |
@@ -217,6 +217,7 @@ example `500ms`, `5s` or `1m`.
 | `ALPHA_VANTAGE_RATE_LIMIT_BURST` | no | `1` | Attempts that can go at once, with no wait. |
 | `ALPHA_VANTAGE_CACHE_ENABLED` | no | `true` | `false` turns off the cache. Then each request calls Alpha Vantage and uses the quota. |
 | `ALPHA_VANTAGE_CACHE_TIME_TO_LIVE` | no | `1h` | Time that a symbol stays in the cache. |
+| `ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL` | no | none, no refresh | Time between background refreshes of `SYMBOL`. Must be less than `ALPHA_VANTAGE_CACHE_TIME_TO_LIVE`, and needs `ALPHA_VANTAGE_CACHE_ENABLED=true`. When set, `/readyz` fails until a refresh loads the prices, and `/livez` fails when no refresh ended for 2 intervals. |
 | `ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT` | no | `12s` | Time limit of one load from Alpha Vantage, with all retries and waits. |
 | `ALPHA_VANTAGE_CACHE_STORE_TIMEOUT` | no | `1s` | Time limit of one read or write of the cache store. |
 | `ALPHA_VANTAGE_CACHE_MAXIMUM_ENTRIES` | no | `1000` | Largest number of symbols in the cache. When it is full, a random symbol is removed. |
@@ -271,6 +272,8 @@ Prometheus reads the metrics on port `5002` at `/`.
 | `cache_evictions_total` | counter | `cache` | Cache evictions. |
 | `cache_entries` | gauge | `cache` | Cache keys. |
 | `cache_store_errors_total` | counter | `cache`, `operation`, `reason` | Failed cache store reads and writes. `reason` is `timeout` or `error`. |
+| `price_refreshes_total` | counter | `result` | Background refreshes of one symbol: `succeeded` or `failed`. |
+| `price_refresh_last_pass_timestamp_seconds` | gauge | none | Unix time when the last refresh of all symbols ended. `0` until the first refresh ends. |
 
 ### Alerting
 
@@ -289,4 +292,5 @@ Recommended Alertmanager alerts:
 | Stock prices are old | `max by (symbol) (stock_price_age_seconds) > 432000` for 1h | The newest close is more than 5 days old. A weekend and a holiday give at most 4 days. |
 | Cache load failures | `sum by (cache) (rate(cache_loads_total{result="failure"}[10m])) > 0` for 15m | Cache loads fail. |
 | Cache store errors | `sum by (cache, operation, reason) (rate(cache_store_errors_total[5m])) > 0` for 10m | The cache store is slow or fails. |
+| Price refresh stopped | `price_refresh_last_pass_timestamp_seconds > 0 and time() - price_refresh_last_pass_timestamp_seconds > 14400` for 5m | No refresh ended for 2 intervals. `14400` is 2 × `2h`; change it to 2 × `ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL` in seconds. |
 | Low cache hit ratio | `sum(rate(cache_requests_total{result="hit"}[1h])) / sum(rate(cache_requests_total[1h])) < 0.5` | Fewer than 50% of cache reads are hits. |
