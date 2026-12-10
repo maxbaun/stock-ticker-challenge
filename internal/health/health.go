@@ -30,11 +30,6 @@ type Logger interface {
 	Error(msg string, args ...any)
 }
 
-type Metrics interface {
-	CheckPassed(name string, duration time.Duration)
-	CheckFailed(name string, duration time.Duration)
-}
-
 type Health struct {
 	logger       Logger
 	checks       []Check
@@ -65,7 +60,7 @@ func (health *Health) ServeHTTP(response http.ResponseWriter, request *http.Requ
 	var checks sync.WaitGroup
 	for index, healthCheck := range health.checks {
 		checks.Go(func() {
-			statuses[index] = health.run(ctx, healthCheck)
+			statuses[index] = health.runCheck(ctx, healthCheck)
 		})
 	}
 	checks.Wait()
@@ -81,7 +76,7 @@ func (health *Health) ServeHTTP(response http.ResponseWriter, request *http.Requ
 	_ = json.NewEncoder(response).Encode(statuses)
 }
 
-func (health *Health) run(ctx context.Context, healthCheck Check) status {
+func (health *Health) runCheck(ctx context.Context, healthCheck Check) status {
 	name := healthCheck.ComponentName()
 
 	start := time.Now()
