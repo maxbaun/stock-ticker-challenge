@@ -8,6 +8,11 @@ import (
 	"time"
 )
 
+const (
+	FIRST_LOAD_INITIAL_RETRY = 5 * time.Second
+	FIRST_LOAD_MAXIMUM_RETRY = 5 * time.Minute
+)
+
 type PriceRefresher interface {
 	Refresh(ctx context.Context, symbol Symbol) error
 }
@@ -46,16 +51,27 @@ func NewRefresher(config RefresherConfig) (*Refresher, error) {
 }
 
 func (refresher *Refresher) Run(ctx context.Context) error {
-	ticker := time.NewTicker(refresher.config.Interval)
-	defer ticker.Stop()
+	firstLoadRetry := FIRST_LOAD_INITIAL_RETRY
 
 	for {
 		refresher.refreshAll(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
 
+		wait := refresher.config.Interval
+		if refresher.PricesLoaded(ctx) != nil {
+			wait = min(firstLoadRetry, refresher.config.Interval)
+			firstLoadRetry = min(2*firstLoadRetry, FIRST_LOAD_MAXIMUM_RETRY)
+			refresher.config.Logger.WarnContext(ctx, "first refresh failed, retries", "retry_in", wait)
+		}
+
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return nil
-		case <-ticker.C:
+		case <-timer.C:
 		}
 	}
 }

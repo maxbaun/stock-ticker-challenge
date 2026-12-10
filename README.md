@@ -217,7 +217,7 @@ example `500ms`, `5s` or `1m`.
 | `ALPHA_VANTAGE_RATE_LIMIT_BURST` | no | `1` | Attempts that can go at once, with no wait. |
 | `ALPHA_VANTAGE_CACHE_ENABLED` | no | `true` | `false` turns off the cache. Then each request calls Alpha Vantage and uses the quota. |
 | `ALPHA_VANTAGE_CACHE_TIME_TO_LIVE` | no | `1h` | Time that a symbol stays in the cache. |
-| `ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL` | no | none, no refresh | Time between background refreshes of `SYMBOL`. Must be less than `ALPHA_VANTAGE_CACHE_TIME_TO_LIVE`, and needs `ALPHA_VANTAGE_CACHE_ENABLED=true`. When set, `/readyz` fails until a refresh loads the prices, and `/livez` fails when no refresh ended for 2 intervals. |
+| `ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL` | no | none, no refresh | Time between background refreshes of `SYMBOL`. Must be less than `ALPHA_VANTAGE_CACHE_TIME_TO_LIVE`, and needs `ALPHA_VANTAGE_CACHE_ENABLED=true`. When set, `/readyz` fails until a refresh loads the prices, and `/livez` fails when no refresh ended for 2 intervals. A failed first refresh is retried after 5s, then 10s, 20s and so on, up to 5 minutes, until the prices load. |
 | `ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT` | no | `12s` | Time limit of one load from Alpha Vantage, with all retries and waits. |
 | `ALPHA_VANTAGE_CACHE_STORE_TIMEOUT` | no | `1s` | Time limit of one read or write of the cache store. |
 | `ALPHA_VANTAGE_CACHE_MAXIMUM_ENTRIES` | no | `1000` | Largest number of symbols in the cache. When it is full, a random symbol is removed. |

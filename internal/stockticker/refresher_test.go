@@ -23,6 +23,12 @@ type refresherTest struct {
 func newRefresherTest(t *testing.T, errs map[string]error) refresherTest {
 	t.Helper()
 
+	return newRefresherTestWithInterval(t, REFRESH_INTERVAL, errs)
+}
+
+func newRefresherTestWithInterval(t *testing.T, interval time.Duration, errs map[string]error) refresherTest {
+	t.Helper()
+
 	test := refresherTest{
 		logger:   &recordingLogger{},
 		metrics:  &recordingRefreshMetrics{},
@@ -30,7 +36,7 @@ func newRefresherTest(t *testing.T, errs map[string]error) refresherTest {
 	}
 
 	refresher, err := NewRefresher(RefresherConfig{
-		Interval:  REFRESH_INTERVAL,
+		Interval:  interval,
 		Logger:    test.logger,
 		Metrics:   test.metrics,
 		Refresher: test.upstream,
@@ -141,6 +147,118 @@ func TestRefresher_Run(t *testing.T) {
 	})
 }
 
+func allSymbolsFail() map[string]error {
+	rejected := errors.New("rejected")
+
+	return map[string]error{"MSFT": rejected, "AAPL": rejected}
+}
+
+func sleepAndWait(duration time.Duration) {
+	time.Sleep(duration)
+	synctest.Wait()
+}
+
+func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
+	t.Run("retries the first pass after 5s, then 10s, then 20s, while each pass fails", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTest(t, allSymbolsFail())
+			stop := test.start(t)
+			defer stop()
+			require.Equal(t, 1, test.metrics.passes())
+
+			sleepAndWait(5*time.Second - time.Nanosecond)
+			assert.Equal(t, 1, test.metrics.passes())
+			sleepAndWait(time.Nanosecond)
+			assert.Equal(t, 2, test.metrics.passes())
+
+			sleepAndWait(10 * time.Second)
+			assert.Equal(t, 3, test.metrics.passes())
+
+			sleepAndWait(20 * time.Second)
+			assert.Equal(t, 4, test.metrics.passes())
+		})
+	})
+
+	t.Run("does not wait more than 5 minutes between first-load retries", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTest(t, allSymbolsFail())
+			stop := test.start(t)
+			defer stop()
+
+			sleepAndWait((5 + 10 + 20 + 40 + 80 + 160) * time.Second)
+			require.Equal(t, 7, test.metrics.passes())
+
+			sleepAndWait(FIRST_LOAD_MAXIMUM_RETRY)
+			assert.Equal(t, 8, test.metrics.passes())
+			sleepAndWait(FIRST_LOAD_MAXIMUM_RETRY)
+			assert.Equal(t, 9, test.metrics.passes())
+		})
+	})
+
+	t.Run("does not wait more than the interval between first-load retries", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTestWithInterval(t, 7*time.Second, allSymbolsFail())
+			stop := test.start(t)
+			defer stop()
+
+			sleepAndWait(5 * time.Second)
+			require.Equal(t, 2, test.metrics.passes())
+
+			sleepAndWait(7 * time.Second)
+			assert.Equal(t, 3, test.metrics.passes())
+		})
+	})
+
+	t.Run("waits the interval after the first pass that loads prices", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTest(t, allSymbolsFail())
+			stop := test.start(t)
+			defer stop()
+			test.upstream.setErrors(nil)
+
+			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+			require.Equal(t, 2, test.metrics.passes())
+
+			sleepAndWait(REFRESH_INTERVAL - time.Nanosecond)
+			assert.Equal(t, 2, test.metrics.passes())
+			sleepAndWait(time.Nanosecond)
+			assert.Equal(t, 3, test.metrics.passes())
+		})
+	})
+
+	t.Run("waits the interval after a failed pass, once prices were loaded", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTest(t, nil)
+			stop := test.start(t)
+			defer stop()
+			test.upstream.setErrors(allSymbolsFail())
+
+			sleepAndWait(REFRESH_INTERVAL)
+			require.Equal(t, 2, test.metrics.passes())
+
+			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+			assert.Equal(t, 2, test.metrics.passes())
+			sleepAndWait(REFRESH_INTERVAL - FIRST_LOAD_INITIAL_RETRY)
+			assert.Equal(t, 3, test.metrics.passes())
+		})
+	})
+
+	t.Run("logs each first-load retry at warn level with the wait", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTest(t, allSymbolsFail())
+			stop := test.start(t)
+			defer stop()
+
+			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+
+			assert.Equal(t, []string{
+				"first refresh failed, retries retry_in=5s",
+				"first refresh failed, retries retry_in=10s",
+			}, test.logger.warnLines())
+		})
+	})
+}
+
 func TestRefresher_PricesLoaded(t *testing.T) {
 	t.Run("returns an error before the first pass", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -155,6 +273,20 @@ func TestRefresher_PricesLoaded(t *testing.T) {
 			test := newRefresherTest(t, map[string]error{"MSFT": errors.New("rejected")})
 			stop := test.start(t)
 			defer stop()
+
+			assert.NoError(t, test.refresher.PricesLoaded(t.Context()))
+		})
+	})
+
+	t.Run("returns nil after a retry that loads prices", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			test := newRefresherTest(t, allSymbolsFail())
+			stop := test.start(t)
+			defer stop()
+			require.Error(t, test.refresher.PricesLoaded(t.Context()))
+			test.upstream.setErrors(nil)
+
+			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
 
 			assert.NoError(t, test.refresher.PricesLoaded(t.Context()))
 		})
