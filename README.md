@@ -154,6 +154,7 @@ Prometheus reads the metrics on port `5002` at `/`.
 | `upstream_request_attempts_per_request` | histogram | `upstream` | Attempts per upstream request. |
 | `upstream_request_attempts_total` | counter | `upstream`, `status` | Upstream attempts. |
 | `upstream_request_attempt_duration_seconds` | histogram | `upstream` | Upstream attempt time. |
+| `upstream_rate_limit_wait_seconds` | histogram | `upstream` | Time an attempt waits for the rate limit. |
 | `upstream_responses_total` | counter | `upstream`, `result` | 200 responses, by the result in the body: `succeeded`, `rejected`, `symbol_not_found` or `not_valid`. |
 | `cache_requests_total` | counter | `cache`, `result` | Cache reads. |
 | `cache_loads_total` | counter | `cache`, `result` | Cache loads. |
