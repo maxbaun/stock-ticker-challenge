@@ -14,13 +14,13 @@ type Metrics interface {
 }
 
 type Settings struct {
-	RequestsPerSecond float64 `default:"1" env:"REQUESTS_PER_SECOND"`
 	Burst             int     `default:"1" env:"BURST"`
+	RequestsPerSecond float64 `default:"1" env:"REQUESTS_PER_SECOND"`
 }
 
 type Config struct {
-	Name     string
 	Metrics  Metrics
+	Name     string
 	Settings Settings
 }
 

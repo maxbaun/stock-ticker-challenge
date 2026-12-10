@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"stock-ticker-challenge/internal/alphavantage"
 	"stock-ticker-challenge/internal/config"
 	"stock-ticker-challenge/internal/health"
 	"stock-ticker-challenge/internal/httpserver"
@@ -16,6 +17,7 @@ import (
 	"stock-ticker-challenge/internal/logging"
 	"stock-ticker-challenge/internal/metrics"
 	"stock-ticker-challenge/internal/requestid"
+	"stock-ticker-challenge/internal/stockticker"
 )
 
 type Config struct {
@@ -28,6 +30,11 @@ type Config struct {
 	EndpointRemovalDelay     time.Duration `default:"5s" env:"ENDPOINT_REMOVAL_DELAY"`
 	HealthCheckTimeout       time.Duration `default:"1s" env:"HEALTH_CHECK_TIMEOUT"`
 	RequestCompletionTimeout time.Duration `default:"15s" env:"REQUEST_COMPLETION_TIMEOUT"`
+
+	AlphaVantage   alphaVantageConfig `envPrefix:"ALPHA_VANTAGE_"`
+	NumberOfDays   int                `env:"NDAYS"`
+	ResponseMaxAge time.Duration      `default:"60s" env:"RESPONSE_MAX_AGE"`
+	Symbol         string             `env:"SYMBOL"`
 
 	HTTPServer httpserver.Settings `envPrefix:"HTTP_SERVER_"`
 	Log        logging.Settings    `envPrefix:"LOG_"`
@@ -59,8 +66,32 @@ func run(ctx context.Context) error {
 
 	metrics := metrics.New(logger.With("component", "metrics"))
 
+	symbol, err := stockticker.ParseSymbol(cfg.Symbol)
+	if err != nil {
+		return fmt.Errorf("config: SYMBOL: %w", err)
+	}
+
+	days, err := stockticker.NewNumberOfDays(cfg.NumberOfDays, alphavantage.MAXIMUM_DAILY_DAYS)
+	if err != nil {
+		return fmt.Errorf("config: NDAYS: %w", err)
+	}
+
+	priceReader, err := newPriceReader(cfg.AlphaVantage, logger, metrics)
+	if err != nil {
+		return err
+	}
+
+	stockTicker := stockticker.NewHandler(stockticker.HandlerConfig{
+		Days:           days,
+		Logger:         logger.With("component", "stock-ticker"),
+		Metrics:        metrics.StockTicker(),
+		ResponseMaxAge: cfg.ResponseMaxAge,
+		Service:        stockticker.NewService(priceReader),
+		Symbol:         symbol,
+	})
+
 	api := http.NewServeMux()
-	registerRoutes(api, cfg)
+	registerRoutes(api, cfg, stockTicker)
 
 	liveness := health.New(logger.With("component", "livez"), cfg.HealthCheckTimeout, metrics.Health())
 	readiness := health.New(logger.With("component", "readyz"), cfg.HealthCheckTimeout, metrics.Health())

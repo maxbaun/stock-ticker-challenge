@@ -40,6 +40,7 @@ func TestService_Summary(t *testing.T) {
 			{Date: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC), ClosingPrice: 416.40},
 		}, summary.DailyCloses)
 		assert.Equal(t, symbol, summary.Symbol)
+		assert.Equal(t, time.Date(2026, time.December, 9, 0, 0, 0, 0, time.UTC), summary.AsOf)
 	})
 
 	t.Run("returns the average of the newest 7 closes, rounded to 4 decimal places", func(t *testing.T) {
