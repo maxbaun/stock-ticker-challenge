@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"stock-ticker-challenge/internal/cache"
+	"stock-ticker-challenge/internal/cache/storetest"
 	"stock-ticker-challenge/internal/config"
 )
 
@@ -36,17 +38,13 @@ func TestNew(t *testing.T) {
 	})
 }
 
-func TestStore_Get(t *testing.T) {
-	t.Run("returns no value for a key that it does not have", func(t *testing.T) {
-		store := newTestStore(t)
-
-		value, found, err := store.Get(context.Background(), "user-1")
-
-		require.NoError(t, err)
-		assert.False(t, found)
-		assert.Equal(t, "", value)
+func TestStore_Contract(t *testing.T) {
+	storetest.Run(t, func(t *testing.T) cache.Store[string] {
+		return newTestStore(t)
 	})
+}
 
+func TestStore_Get(t *testing.T) {
 	t.Run("returns the value until the time to live ends", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			store := newTestStore(t)
@@ -76,20 +74,6 @@ func TestStore_Get(t *testing.T) {
 }
 
 func TestStore_Set(t *testing.T) {
-	t.Run("keeps a separate value for each key", func(t *testing.T) {
-		store := newTestStore(t)
-		require.NoError(t, store.Set(context.Background(), "user-1", "user 1 profile", time.Minute))
-		require.NoError(t, store.Set(context.Background(), "user-2", "user 2 profile", time.Minute))
-
-		user1Value, _, err := store.Get(context.Background(), "user-1")
-		require.NoError(t, err)
-		user2Value, _, err := store.Get(context.Background(), "user-2")
-		require.NoError(t, err)
-
-		assert.Equal(t, "user 1 profile", user1Value)
-		assert.Equal(t, "user 2 profile", user2Value)
-	})
-
 	t.Run("records the number of keys after each write", func(t *testing.T) {
 		metrics := &recordingMetrics{}
 		store := newTestStoreWith(t, 10, &recordingLogger{}, metrics)
