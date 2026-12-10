@@ -240,6 +240,148 @@ func TestReadThrough_Get_SharedLoad(t *testing.T) {
 	})
 }
 
+func TestReadThrough_Refresh(t *testing.T) {
+	t.Run("loads and stores the value without a read of the store", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			loader := &scriptedLoader{results: map[string][]loadResult{"user-1": {{value: "user 1 profile"}}}}
+			store := &recordingStore{Store: newTestMemoryStore(t)}
+			cache, err := NewReadThrough(Config{
+				Name: "users",
+				Settings: Settings{
+					TimeToLive:   time.Minute,
+					LoadTimeout:  time.Second,
+					StoreTimeout: time.Second,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+			}, store, loader.load)
+			require.NoError(t, err)
+
+			err = cache.Refresh(context.Background(), "user-1")
+
+			require.NoError(t, err)
+			assert.Equal(t, 1, loader.loadCount("user-1"))
+			assert.Equal(t, 0, store.readCount())
+			value, found, err := store.Store.Get(context.Background(), "user-1")
+			require.NoError(t, err)
+			assert.True(t, found)
+			assert.Equal(t, "user 1 profile", value)
+		})
+	})
+
+	t.Run("loads again when the key is already in the store", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			loader := &scriptedLoader{results: map[string][]loadResult{"user-1": {{value: "first"}, {value: "second"}}}}
+			cache, err := NewReadThrough(Config{
+				Name: "users",
+				Settings: Settings{
+					TimeToLive:   time.Minute,
+					LoadTimeout:  time.Second,
+					StoreTimeout: time.Second,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+			}, newTestMemoryStore(t), loader.load)
+			require.NoError(t, err)
+			_, err = cache.Get(context.Background(), "user-1")
+			require.NoError(t, err)
+
+			err = cache.Refresh(context.Background(), "user-1")
+			require.NoError(t, err)
+			value, err := cache.Get(context.Background(), "user-1")
+
+			require.NoError(t, err)
+			assert.Equal(t, "second", value)
+			assert.Equal(t, 2, loader.loadCount("user-1"))
+		})
+	})
+
+	t.Run("shares one load with a read miss of the same key", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			loader := &gatedLoader{release: make(chan struct{}), result: loadResult{value: "user 1 profile"}}
+			cache, err := NewReadThrough(Config{
+				Name: "users",
+				Settings: Settings{
+					TimeToLive:   time.Minute,
+					LoadTimeout:  time.Second,
+					StoreTimeout: time.Second,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+			}, newTestMemoryStore(t), loader.load)
+			require.NoError(t, err)
+
+			refreshErr := make(chan error, 1)
+			values := make(chan string, 1)
+			go func() { refreshErr <- cache.Refresh(context.Background(), "user-1") }()
+			go func() {
+				value, _ := cache.Get(context.Background(), "user-1")
+				values <- value
+			}()
+			synctest.Wait()
+			close(loader.release)
+
+			assert.NoError(t, <-refreshErr)
+			assert.Equal(t, "user 1 profile", <-values)
+			assert.Equal(t, 1, loader.loadCount())
+		})
+	})
+
+	t.Run("keeps the old value in the store when the load fails", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			loader := &scriptedLoader{results: map[string][]loadResult{"user-1": {{value: "user 1 profile"}, {err: errors.New("upstream unavailable")}}}}
+			cache, err := NewReadThrough(Config{
+				Name: "users",
+				Settings: Settings{
+					TimeToLive:   time.Minute,
+					LoadTimeout:  time.Second,
+					StoreTimeout: time.Second,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: &recordingMetrics{},
+			}, newTestMemoryStore(t), loader.load)
+			require.NoError(t, err)
+			_, err = cache.Get(context.Background(), "user-1")
+			require.NoError(t, err)
+
+			refreshErr := cache.Refresh(context.Background(), "user-1")
+			value, err := cache.Get(context.Background(), "user-1")
+
+			assert.EqualError(t, refreshErr, "upstream unavailable")
+			require.NoError(t, err)
+			assert.Equal(t, "user 1 profile", value)
+			assert.Equal(t, 2, loader.loadCount("user-1"))
+		})
+	})
+
+	t.Run("records the load metrics, and no hit or miss", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			loader := &scriptedLoader{results: map[string][]loadResult{"user-1": {{value: "user 1 profile"}, {err: errors.New("upstream unavailable")}}}}
+			metrics := &recordingMetrics{}
+			cache, err := NewReadThrough(Config{
+				Name: "users",
+				Settings: Settings{
+					TimeToLive:   time.Minute,
+					LoadTimeout:  time.Second,
+					StoreTimeout: time.Second,
+				},
+				Logger:  &recordingLogger{},
+				Metrics: metrics,
+			}, newTestMemoryStore(t), loader.load)
+			require.NoError(t, err)
+
+			require.NoError(t, cache.Refresh(context.Background(), "user-1"))
+			require.Error(t, cache.Refresh(context.Background(), "user-1"))
+
+			succeeded, failed := metrics.loadDurations()
+			assert.Len(t, succeeded, 1)
+			assert.Len(t, failed, 1)
+			assert.Equal(t, 0, metrics.hitCount())
+			assert.Equal(t, 0, metrics.missCount())
+		})
+	})
+}
+
 func TestReadThrough_Get_Store(t *testing.T) {
 	t.Run("does not write the value of a failed load to the store", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {

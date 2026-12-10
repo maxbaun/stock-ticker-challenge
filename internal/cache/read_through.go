@@ -84,6 +84,14 @@ func (cache *ReadThrough[V]) Get(ctx context.Context, key string) (V, error) {
 	})
 }
 
+func (cache *ReadThrough[V]) Refresh(ctx context.Context, key string) error {
+	_, err := cache.sharedLoads.Do(ctx, key, func(detachedContext context.Context) (V, error) {
+		return cache.loadAndStore(detachedContext, key)
+	})
+
+	return err
+}
+
 func (cache *ReadThrough[V]) readStore(ctx context.Context, key string) (value V, found bool) {
 	storeContext, cancel := context.WithTimeout(ctx, cache.config.StoreTimeout)
 	defer cancel()

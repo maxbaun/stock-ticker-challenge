@@ -105,6 +105,27 @@ func (store *failingStore) Set(context.Context, string, string, time.Duration) e
 	return store.writeErr
 }
 
+type recordingStore struct {
+	Store[string]
+	mutex sync.Mutex
+	reads int
+}
+
+func (store *recordingStore) Get(ctx context.Context, key string) (string, bool, error) {
+	store.mutex.Lock()
+	store.reads++
+	store.mutex.Unlock()
+
+	return store.Store.Get(ctx, key)
+}
+
+func (store *recordingStore) readCount() int {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+
+	return store.reads
+}
+
 type blockingStore struct {
 	blockReads  bool
 	blockWrites bool
