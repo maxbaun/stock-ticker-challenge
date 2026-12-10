@@ -33,16 +33,15 @@ go run ./cmd/stock-ticker-challenge-api
 
 ### Minikube
 
+Set `ALPHA_VANTAGE_API_KEY` in
+`deployments/kubernetes/stock-ticker-challenge-api/secret.yaml`, then:
+
 ```bash
-export ALPHA_VANTAGE_API_KEY=<your key>
 make deploy
 ```
 
-`make deploy` writes the key to the Secret `stock-ticker-challenge-api-secrets`.
-The key is not in git: `secret.yaml` has an empty value. `make deploy` applies
-`secret.yaml` only when the Secret does not exist, so a later deploy with no
-key in the shell keeps the key that is set. Without a key, the pod does not
-start, and its log says `ALPHA_VANTAGE_API_KEY is not set in the environment`.
+Without a key, the pod does not start, and its log says
+`ALPHA_VANTAGE_API_KEY is not set in the environment`.
 
 The API is on `http://stock-ticker-challenge-api.local/`.
 
@@ -231,6 +230,37 @@ example `500ms`, `5s` or `1m`.
 ```bash
 make test              # go vet and go test -race
 ```
+
+## Load test
+
+The load test sends 1000 requests each second to `GET /stock-ticker` for 60
+seconds, through the ingress of minikube. It uses
+[k6](https://grafana.com/docs/k6/) in Docker. It fails when more than 1% of
+requests fail, or when p99 is more than 100ms.
+
+```bash
+make deploy
+./tests/load.sh
+```
+
+To test `make dev` in place of minikube:
+
+```bash
+BASE_URL=http://localhost:5000 ./tests/load.sh
+```
+
+`RATE` and `DURATION` change the rate and the time, for example
+`DURATION=90s ./tests/load.sh`.
+
+Result on 2026-12-10, minikube with the Docker driver, 1 replica with
+`cpu: 250m` and `memory: 128Mi`:
+
+| Run | Requests | Requests each second | p99 | Failed |
+|---|---|---|---|---|
+| Steady load, 60s | 60,002 | 997 | 0.75ms | 0% |
+| `kubectl rollout restart` during the load, 90s | 90,002 | 1000 | 0.74ms | 0% |
+
+The pod used about 160m CPU and 16 MiB of memory.
 
 ## Metrics
 
