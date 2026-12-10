@@ -243,12 +243,6 @@ make deploy
 ./tests/load.sh
 ```
 
-To test `make dev` in place of minikube:
-
-```bash
-BASE_URL=http://localhost:5000 ./tests/load.sh
-```
-
 `RATE` and `DURATION` change the rate and the time, for example
 `DURATION=90s ./tests/load.sh`.
 

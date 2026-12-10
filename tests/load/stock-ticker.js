@@ -3,7 +3,7 @@ import { check } from 'k6';
 
 const RATE = Number(__ENV.RATE || 1000);
 const DURATION = __ENV.DURATION || '60s';
-const REQUEST_PARAMS = __ENV.HOST_HEADER ? { headers: { Host: __ENV.HOST_HEADER } } : {};
+const REQUEST_PARAMS = { headers: { Host: __ENV.HOST_HEADER } };
 
 export const options = {
   scenarios: {
