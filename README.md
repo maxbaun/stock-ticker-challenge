@@ -152,9 +152,6 @@ newest first, and their average.
 | `number_of_days` | Number of items in `daily_closes`. It is less than `NDAYS` when the symbol has fewer trading days. |
 | `average_closing_price` | Average of `daily_closes`, rounded to 4 decimal places. |
 
-`results` is a list, so that a later version can return more than one
-symbol with no change to the shape.
-
 **Responses:**
 
 | Status | Body | `Cache-Control` |
