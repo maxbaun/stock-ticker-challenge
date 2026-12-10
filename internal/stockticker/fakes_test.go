@@ -37,6 +37,7 @@ func (metrics *recordingHandlerMetrics) PriceServed(symbol string, age time.Dura
 type recordingLogger struct {
 	mutex  sync.Mutex
 	debugs []string
+	warns  []string
 	errors []string
 }
 
@@ -44,6 +45,19 @@ func (logger *recordingLogger) DebugContext(_ context.Context, msg string, args 
 	logger.mutex.Lock()
 	defer logger.mutex.Unlock()
 	logger.debugs = append(logger.debugs, formatLine(msg, args))
+}
+
+func (logger *recordingLogger) WarnContext(_ context.Context, msg string, args ...any) {
+	logger.mutex.Lock()
+	defer logger.mutex.Unlock()
+	logger.warns = append(logger.warns, formatLine(msg, args))
+}
+
+func (logger *recordingLogger) warnLines() []string {
+	logger.mutex.Lock()
+	defer logger.mutex.Unlock()
+
+	return slices.Clone(logger.warns)
 }
 
 func (logger *recordingLogger) ErrorContext(_ context.Context, msg string, args ...any) {
@@ -84,6 +98,13 @@ func (refresher *recordingPriceRefresher) Refresh(_ context.Context, symbol Symb
 	return refresher.errs[symbol.String()]
 }
 
+func (refresher *recordingPriceRefresher) setErrors(errs map[string]error) {
+	refresher.mutex.Lock()
+	defer refresher.mutex.Unlock()
+
+	refresher.errs = errs
+}
+
 func (refresher *recordingPriceRefresher) refreshedSymbols() []string {
 	refresher.mutex.Lock()
 	defer refresher.mutex.Unlock()
@@ -114,4 +135,11 @@ func (metrics *recordingRefreshMetrics) RefreshPassCompleted(completedAt time.Ti
 	metrics.mutex.Lock()
 	defer metrics.mutex.Unlock()
 	metrics.passCompleted = append(metrics.passCompleted, completedAt)
+}
+
+func (metrics *recordingRefreshMetrics) passes() int {
+	metrics.mutex.Lock()
+	defer metrics.mutex.Unlock()
+
+	return len(metrics.passCompleted)
 }
