@@ -154,6 +154,7 @@ Prometheus reads the metrics on port `5002` at `/`.
 | `upstream_request_attempts_per_request` | histogram | `upstream` | Attempts per upstream request. |
 | `upstream_request_attempts_total` | counter | `upstream`, `status` | Upstream attempts. |
 | `upstream_request_attempt_duration_seconds` | histogram | `upstream` | Upstream attempt time. |
+| `upstream_responses_total` | counter | `upstream`, `result` | 200 responses, by the result in the body: `succeeded`, `rejected`, `symbol_not_found` or `not_valid`. |
 | `cache_requests_total` | counter | `cache`, `result` | Cache reads. |
 | `cache_loads_total` | counter | `cache`, `result` | Cache loads. |
 | `cache_load_duration_seconds` | histogram | `cache` | Cache load time. |
@@ -173,6 +174,8 @@ Recommended Alertmanager alerts:
 | Unhealthy check | `health_check_healthy == 0` for 5m | A health check fails. |
 | Upstream failures | `sum by (upstream) (rate(upstream_requests_total{result="failed"}[5m])) > 0` for 10m | Upstream requests fail after retries. |
 | Upstream rate limit | `sum by (upstream) (rate(upstream_request_attempts_total{status="429"}[15m])) > 0` | The upstream returns 429. |
+| Upstream rejects requests | `sum by (upstream) (rate(upstream_responses_total{result="rejected"}[5m])) > 0` for 5m | The API key is not valid, or the quota is used up. |
+| Upstream quota almost used | `sum by (upstream) (increase(upstream_request_attempts_total{upstream="alpha-vantage"}[24h])) > 20` for 5m | More than 80% of the daily quota is used. 25 is the free quota. Change 20 to 80% of the quota of your key. |
 | Cache load failures | `sum by (cache) (rate(cache_loads_total{result="failure"}[10m])) > 0` for 15m | Cache loads fail. |
 | Cache store errors | `sum by (cache, operation, reason) (rate(cache_store_errors_total[5m])) > 0` for 10m | The cache store is slow or fails. |
 | Low cache hit ratio | `sum(rate(cache_requests_total{result="hit"}[1h])) / sum(rate(cache_requests_total[1h])) < 0.5` | Fewer than 50% of cache reads are hits. |
