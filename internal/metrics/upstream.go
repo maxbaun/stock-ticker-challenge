@@ -14,6 +14,7 @@ type Upstream struct {
 	attemptsPerRequest *prometheus.HistogramVec
 	attempts           *prometheus.CounterVec
 	attemptDuration    *prometheus.HistogramVec
+	responses          *prometheus.CounterVec
 }
 
 func (metrics *Metrics) Upstream() *Upstream {
@@ -44,6 +45,10 @@ func newUpstream(registry *prometheus.Registry) *Upstream {
 			Name: "upstream_request_attempt_duration_seconds",
 			Help: "Time from the send of an attempt to the response headers or the failure. Canceled attempts are not included.",
 		}, []string{"upstream"}),
+		responses: promauto.With(registry).NewCounterVec(prometheus.CounterOpts{
+			Name: "upstream_responses_total",
+			Help: "Upstream responses with status 200, by the result in the body: succeeded, rejected, symbol_not_found or not_valid.",
+		}, []string{"upstream", "result"}),
 	}
 }
 
@@ -75,4 +80,20 @@ func (upstream *Upstream) AttemptFailed(name string, duration time.Duration) {
 
 func (upstream *Upstream) AttemptCanceled(name string, _ time.Duration) {
 	upstream.attempts.WithLabelValues(name, "canceled").Inc()
+}
+
+func (upstream *Upstream) ResponseSucceeded(name string) {
+	upstream.responses.WithLabelValues(name, "succeeded").Inc()
+}
+
+func (upstream *Upstream) ResponseRejected(name string) {
+	upstream.responses.WithLabelValues(name, "rejected").Inc()
+}
+
+func (upstream *Upstream) SymbolNotFound(name string) {
+	upstream.responses.WithLabelValues(name, "symbol_not_found").Inc()
+}
+
+func (upstream *Upstream) ResponseNotValid(name string) {
+	upstream.responses.WithLabelValues(name, "not_valid").Inc()
 }

@@ -53,7 +53,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		require.NoError(t, err)
 		assert.Equal(t, http.MethodGet, method)
@@ -74,7 +74,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		closes, err := NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		closes, err := NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []stockticker.DailyClose{
@@ -91,7 +91,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.ErrorIs(t, err, ErrRequestRejected)
 	})
@@ -104,7 +104,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.ErrorIs(t, err, ErrRequestRejected)
 	})
@@ -117,7 +117,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("NOSUCH")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.ErrorIs(t, err, stockticker.ErrSymbolNotFound)
 	})
@@ -130,7 +130,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.ErrorIs(t, err, stockticker.ErrSymbolNotFound)
 	})
@@ -143,7 +143,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.EqualError(t, err, `decode the Alpha Vantage response: close of 2026-12-09: strconv.ParseFloat: parsing "abc": invalid syntax`)
 	})
@@ -156,7 +156,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.EqualError(t, err, `decode the Alpha Vantage response: date "09-12-2026": parsing time "09-12-2026" as "2006-01-02": cannot parse "09-12-2026" as "2006"`)
 	})
@@ -169,7 +169,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.EqualError(t, err, "the Alpha Vantage response is more than 1048576 bytes")
 	})
@@ -182,7 +182,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		assert.EqualError(t, err, "Alpha Vantage returned status 500")
 	})
@@ -193,10 +193,115 @@ func TestClient_DailyCloses(t *testing.T) {
 		symbol, err := stockticker.ParseSymbol("MSFT")
 		require.NoError(t, err)
 
-		_, err = NewClient(server.Client(), server.URL, "test-key").DailyCloses(context.Background(), symbol)
+		_, err = NewClient(server.Client(), server.URL, "test-key", &recordingMetrics{}).DailyCloses(context.Background(), symbol)
 
 		require.Error(t, err)
 		assert.True(t, strings.HasPrefix(err.Error(), "send request to Alpha Vantage: "), err.Error())
 		assert.NotContains(t, err.Error(), "test-key")
+	})
+}
+
+func TestClient_DailyCloses_Metrics(t *testing.T) {
+	t.Run("counts a response with closes as succeeded", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			_, _ = response.Write([]byte(DAILY_TIME_SERIES_BODY))
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"ResponseSucceeded alpha-vantage"}, metrics.calls)
+	})
+
+	t.Run("counts an Information body as rejected", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			_, _ = response.Write([]byte(`{"Information": "Thank you for using Alpha Vantage! Please consider spreading out your free API requests more sparingly (1 request per second)."}`))
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.ErrorIs(t, err, ErrRequestRejected)
+		assert.Equal(t, []string{"ResponseRejected alpha-vantage"}, metrics.calls)
+	})
+
+	t.Run("counts an Error Message body as symbol not found", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			_, _ = response.Write([]byte(`{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for TIME_SERIES_DAILY."}`))
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("NOSUCH")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.ErrorIs(t, err, stockticker.ErrSymbolNotFound)
+		assert.Equal(t, []string{"SymbolNotFound alpha-vantage"}, metrics.calls)
+	})
+
+	t.Run("counts a body that does not decode as not valid", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			_, _ = response.Write([]byte(`{"Time Series (Daily)": {"2026-12-09": {"4. close": "abc"}}}`))
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.Error(t, err)
+		assert.Equal(t, []string{"ResponseNotValid alpha-vantage"}, metrics.calls)
+	})
+
+	t.Run("counts a body that is more than the maximum size as not valid", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			_, _ = response.Write([]byte(strings.Repeat(" ", MAXIMUM_RESPONSE_BYTES+1)))
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.Error(t, err)
+		assert.Equal(t, []string{"ResponseNotValid alpha-vantage"}, metrics.calls)
+	})
+
+	t.Run("does not count a status that is not 200", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+			response.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.Error(t, err)
+		assert.Empty(t, metrics.calls)
+	})
+
+	t.Run("does not count a request that gets no response", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {}))
+		server.Close()
+		metrics := &recordingMetrics{}
+		symbol, err := stockticker.ParseSymbol("MSFT")
+		require.NoError(t, err)
+
+		_, err = NewClient(server.Client(), server.URL, "test-key", metrics).DailyCloses(context.Background(), symbol)
+
+		require.Error(t, err)
+		assert.Empty(t, metrics.calls)
 	})
 }

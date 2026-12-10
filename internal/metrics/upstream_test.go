@@ -200,3 +200,67 @@ func TestUpstream_AttemptCanceled(t *testing.T) {
 		assert.NoError(t, err)
 	})
 }
+
+func TestUpstream_ResponseSucceeded(t *testing.T) {
+	t.Run("counts a response with result succeeded", func(t *testing.T) {
+		metrics := New(discardLogger{})
+
+		metrics.Upstream().ResponseSucceeded("alpha-vantage")
+
+		expected := `
+			# HELP upstream_responses_total Upstream responses with status 200, by the result in the body: succeeded, rejected, symbol_not_found or not_valid.
+			# TYPE upstream_responses_total counter
+			upstream_responses_total{result="succeeded",upstream="alpha-vantage"} 1
+		`
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "upstream_responses_total")
+		assert.NoError(t, err)
+	})
+}
+
+func TestUpstream_ResponseRejected(t *testing.T) {
+	t.Run("counts a response with result rejected", func(t *testing.T) {
+		metrics := New(discardLogger{})
+
+		metrics.Upstream().ResponseRejected("alpha-vantage")
+
+		expected := `
+			# HELP upstream_responses_total Upstream responses with status 200, by the result in the body: succeeded, rejected, symbol_not_found or not_valid.
+			# TYPE upstream_responses_total counter
+			upstream_responses_total{result="rejected",upstream="alpha-vantage"} 1
+		`
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "upstream_responses_total")
+		assert.NoError(t, err)
+	})
+}
+
+func TestUpstream_SymbolNotFound(t *testing.T) {
+	t.Run("counts a response with result symbol_not_found", func(t *testing.T) {
+		metrics := New(discardLogger{})
+
+		metrics.Upstream().SymbolNotFound("alpha-vantage")
+
+		expected := `
+			# HELP upstream_responses_total Upstream responses with status 200, by the result in the body: succeeded, rejected, symbol_not_found or not_valid.
+			# TYPE upstream_responses_total counter
+			upstream_responses_total{result="symbol_not_found",upstream="alpha-vantage"} 1
+		`
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "upstream_responses_total")
+		assert.NoError(t, err)
+	})
+}
+
+func TestUpstream_ResponseNotValid(t *testing.T) {
+	t.Run("counts a response with result not_valid", func(t *testing.T) {
+		metrics := New(discardLogger{})
+
+		metrics.Upstream().ResponseNotValid("alpha-vantage")
+
+		expected := `
+			# HELP upstream_responses_total Upstream responses with status 200, by the result in the body: succeeded, rejected, symbol_not_found or not_valid.
+			# TYPE upstream_responses_total counter
+			upstream_responses_total{result="not_valid",upstream="alpha-vantage"} 1
+		`
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "upstream_responses_total")
+		assert.NoError(t, err)
+	})
+}

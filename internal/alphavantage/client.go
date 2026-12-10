@@ -17,14 +17,23 @@ import (
 const (
 	MAXIMUM_DAILY_DAYS     = 100
 	MAXIMUM_RESPONSE_BYTES = 1 << 20
+	UPSTREAM_NAME          = "alpha-vantage"
 )
 
 var ErrRequestRejected = errors.New("Alpha Vantage rejected the request")
+
+type Metrics interface {
+	ResponseSucceeded(upstream string)
+	ResponseRejected(upstream string)
+	SymbolNotFound(upstream string)
+	ResponseNotValid(upstream string)
+}
 
 type Client struct {
 	httpClient *http.Client
 	baseURL    string
 	apiKey     string
+	metrics    Metrics
 }
 
 type dailyTimeSeriesResponse struct {
@@ -36,8 +45,8 @@ type dailyTimeSeriesResponse struct {
 	} `json:"Time Series (Daily)"`
 }
 
-func NewClient(httpClient *http.Client, baseURL string, apiKey string) *Client {
-	return &Client{httpClient: httpClient, baseURL: baseURL, apiKey: apiKey}
+func NewClient(httpClient *http.Client, baseURL string, apiKey string, metrics Metrics) *Client {
+	return &Client{httpClient: httpClient, baseURL: baseURL, apiKey: apiKey, metrics: metrics}
 }
 
 func (client *Client) DailyCloses(ctx context.Context, symbol stockticker.Symbol) ([]stockticker.DailyClose, error) {
@@ -72,6 +81,26 @@ func (client *Client) DailyCloses(ctx context.Context, symbol stockticker.Symbol
 		return nil, fmt.Errorf("read the Alpha Vantage response: %w", err)
 	}
 
+	closes, err := dailyClosesFromBody(body)
+	client.countResponse(err)
+
+	return closes, err
+}
+
+func (client *Client) countResponse(err error) {
+	switch {
+	case err == nil:
+		client.metrics.ResponseSucceeded(UPSTREAM_NAME)
+	case errors.Is(err, ErrRequestRejected):
+		client.metrics.ResponseRejected(UPSTREAM_NAME)
+	case errors.Is(err, stockticker.ErrSymbolNotFound):
+		client.metrics.SymbolNotFound(UPSTREAM_NAME)
+	default:
+		client.metrics.ResponseNotValid(UPSTREAM_NAME)
+	}
+}
+
+func dailyClosesFromBody(body []byte) ([]stockticker.DailyClose, error) {
 	if len(body) > MAXIMUM_RESPONSE_BYTES {
 		return nil, fmt.Errorf("the Alpha Vantage response is more than %d bytes", MAXIMUM_RESPONSE_BYTES)
 	}
