@@ -206,15 +206,15 @@ example `500ms`, `5s` or `1m`.
 | `SYMBOL` | yes | none | Stock symbol that `GET /stock-ticker` returns, for example `MSFT`. See [Symbol format](#symbol-format). |
 | `NDAYS` | yes | none | Number of trading days to return: 1 to 100. |
 | `RESPONSE_MAX_AGE` | no | `60s` | `max-age` of `Cache-Control` on a `200`. |
-| `ALPHA_VANTAGE_API_KEY` | yes | none | Alpha Vantage API key. Keep it in `.env` or the Secret, never in git. |
+| `ALPHA_VANTAGE_API_KEY` | yes | none | Alpha Vantage API key. |
 | `ALPHA_VANTAGE_BASE_URL` | no | `https://www.alphavantage.co` | Alpha Vantage URL. Change it only for a test server. |
 | `ALPHA_VANTAGE_RETRY_MAXIMUM_ATTEMPTS` | no | `3` | Attempts for one request, including the first. |
-| `ALPHA_VANTAGE_RETRY_ATTEMPT_TIMEOUT` | no | `3s` | Time limit of one attempt. The wait for the rate limit is not part of it. |
-| `ALPHA_VANTAGE_RETRY_INITIAL_BACKOFF` | no | `200ms` | Wait before the first retry. It doubles for each retry. |
+| `ALPHA_VANTAGE_RETRY_ATTEMPT_TIMEOUT` | no | `3s` | Time limit of one attempt. |
+| `ALPHA_VANTAGE_RETRY_INITIAL_BACKOFF` | no | `200ms` | Wait before the first retry. |
 | `ALPHA_VANTAGE_RETRY_MAXIMUM_BACKOFF` | no | `2s` | Longest wait between attempts. |
 | `ALPHA_VANTAGE_RETRY_JITTER` | no | `0.2` | Fraction, from 0 up to but not including 1, by which a wait is made shorter at random. |
 | `ALPHA_VANTAGE_RETRY_MAXIMUM_DRAINED_BODY_BYTES` | no | `65536` | Largest body that is read to its end before a retry, so the connection can be used again. |
-| `ALPHA_VANTAGE_RATE_LIMIT_REQUESTS_PER_SECOND` | no | `1` | Attempts to Alpha Vantage each second, for each pod. The free key allows 1. |
+| `ALPHA_VANTAGE_RATE_LIMIT_REQUESTS_PER_SECOND` | no | `1` | Attempts to Alpha Vantage each second. The free key allows 1. |
 | `ALPHA_VANTAGE_RATE_LIMIT_BURST` | no | `1` | Attempts that can go at once, with no wait. |
 | `ALPHA_VANTAGE_CACHE_ENABLED` | no | `true` | `false` turns off the cache. Then each request calls Alpha Vantage and uses the quota. |
 | `ALPHA_VANTAGE_CACHE_TIME_TO_LIVE` | no | `1h` | Time that a symbol stays in the cache. |
