@@ -14,7 +14,10 @@ import (
 type Logger interface {
 	Info(msg string, args ...any)
 	Error(msg string, args ...any)
+	ErrorContext(ctx context.Context, msg string, args ...any)
 }
+
+type Middleware func(next http.Handler) http.Handler
 
 type Settings struct {
 	IdleTimeout       time.Duration `default:"120s" env:"IDLE_TIMEOUT"`
@@ -28,6 +31,8 @@ type Server struct {
 	Address         string
 	Handler         http.Handler
 	Logger          Logger
+	PanicMetrics    PanicMetrics
+	Middleware      []Middleware
 	ShutdownTimeout time.Duration
 	Settings
 }
@@ -60,7 +65,7 @@ func (server *Server) Serve(ctx context.Context, listener net.Listener) error {
 	}
 
 	httpServer := &http.Server{
-		Handler:           http.MaxBytesHandler(server.Handler, server.MaximumBodyBytes),
+		Handler:           http.MaxBytesHandler(server.handlerWithMiddleware(), server.MaximumBodyBytes),
 		ReadHeaderTimeout: server.ReadHeaderTimeout,
 		ReadTimeout:       server.ReadTimeout,
 		WriteTimeout:      server.WriteTimeout,
@@ -95,6 +100,16 @@ func (server *Server) Serve(ctx context.Context, listener net.Listener) error {
 	}
 }
 
+func (server *Server) handlerWithMiddleware() http.Handler {
+	handler := withRecovery(server.Handler, server.Logger, server.PanicMetrics)
+
+	for index := len(server.Middleware) - 1; index >= 0; index-- {
+		handler = server.Middleware[index](handler)
+	}
+
+	return handler
+}
+
 func (server *Server) validate() error {
 	var problems []error
 
@@ -104,6 +119,16 @@ func (server *Server) validate() error {
 
 	if server.Logger == nil {
 		problems = append(problems, errors.New("Logger is nil"))
+	}
+
+	if server.PanicMetrics == nil {
+		problems = append(problems, errors.New("PanicMetrics is nil"))
+	}
+
+	for index, middleware := range server.Middleware {
+		if middleware == nil {
+			problems = append(problems, fmt.Errorf("Middleware item %d is nil", index))
+		}
 	}
 
 	if server.ShutdownTimeout < 0 {

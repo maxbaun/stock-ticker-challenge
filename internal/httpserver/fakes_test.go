@@ -12,9 +12,10 @@ import (
 type traceKey struct{}
 
 type recordingLogger struct {
-	mutex    sync.Mutex
-	messages []string
-	errors   []string
+	mutex         sync.Mutex
+	messages      []string
+	errors        []string
+	contextErrors []string
 }
 
 func (logger *recordingLogger) Info(msg string, args ...any) {
@@ -27,6 +28,18 @@ func (logger *recordingLogger) Error(msg string, args ...any) {
 	logger.mutex.Lock()
 	defer logger.mutex.Unlock()
 	logger.errors = append(logger.errors, formatLine(msg, args))
+}
+
+func (logger *recordingLogger) ErrorContext(_ context.Context, msg string, args ...any) {
+	logger.mutex.Lock()
+	defer logger.mutex.Unlock()
+	logger.contextErrors = append(logger.contextErrors, formatLine(msg, args))
+}
+
+func (logger *recordingLogger) recordedContextErrors() []string {
+	logger.mutex.Lock()
+	defer logger.mutex.Unlock()
+	return append([]string(nil), logger.contextErrors...)
 }
 
 type recordingRecoveryLogger struct {

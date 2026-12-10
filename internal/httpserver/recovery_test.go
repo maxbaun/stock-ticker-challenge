@@ -20,7 +20,7 @@ func TestWithRecovery(t *testing.T) {
 	t.Run("lets a request with no panic through unchanged", func(t *testing.T) {
 		logger := &recordingRecoveryLogger{}
 		metrics := &recordingRecoveryMetrics{}
-		handler := WithRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+		handler := withRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			response.WriteHeader(http.StatusCreated)
 			_, _ = response.Write([]byte("created"))
 		}), logger, metrics)
@@ -39,7 +39,7 @@ func TestWithRecovery(t *testing.T) {
 		mux.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {
 			panic("the database password is wrong")
 		})
-		handler := WithRecovery(mux, &recordingRecoveryLogger{}, &recordingRecoveryMetrics{})
+		handler := withRecovery(mux, &recordingRecoveryLogger{}, &recordingRecoveryMetrics{})
 		response := httptest.NewRecorder()
 
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/orders/42", nil))
@@ -54,7 +54,7 @@ func TestWithRecovery(t *testing.T) {
 		mux.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {
 			panic("the database password is wrong")
 		})
-		handler := WithRecovery(mux, logger, &recordingRecoveryMetrics{})
+		handler := withRecovery(mux, logger, &recordingRecoveryMetrics{})
 		request := httptest.NewRequest(http.MethodGet, "/orders/42", nil)
 		request = request.WithContext(context.WithValue(request.Context(), traceKey{}, "abc123"))
 
@@ -72,7 +72,7 @@ func TestWithRecovery(t *testing.T) {
 		mux.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {
 			panic("bug")
 		})
-		handler := WithRecovery(mux, &recordingRecoveryLogger{}, metrics)
+		handler := withRecovery(mux, &recordingRecoveryLogger{}, metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders/42", nil))
 
@@ -81,7 +81,7 @@ func TestWithRecovery(t *testing.T) {
 
 	t.Run("counts the panic with the route unmatched when no route pattern matched", func(t *testing.T) {
 		metrics := &recordingRecoveryMetrics{}
-		handler := WithRecovery(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		handler := withRecovery(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			panic("bug")
 		}), &recordingRecoveryLogger{}, metrics)
 
@@ -93,7 +93,7 @@ func TestWithRecovery(t *testing.T) {
 	t.Run("logs and counts the panic, then aborts with http.ErrAbortHandler, when the handler wrote the status", func(t *testing.T) {
 		logger := &recordingRecoveryLogger{}
 		metrics := &recordingRecoveryMetrics{}
-		handler := WithRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+		handler := withRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			response.WriteHeader(http.StatusOK)
 			panic("bug")
 		}), logger, metrics)
@@ -106,7 +106,7 @@ func TestWithRecovery(t *testing.T) {
 	})
 
 	t.Run("aborts with http.ErrAbortHandler when the handler wrote a body with no status", func(t *testing.T) {
-		handler := WithRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+		handler := withRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			_, _ = response.Write([]byte("part"))
 			panic("bug")
 		}), &recordingRecoveryLogger{}, &recordingRecoveryMetrics{})
@@ -117,7 +117,7 @@ func TestWithRecovery(t *testing.T) {
 	})
 
 	t.Run("aborts with http.ErrAbortHandler when the handler flushed through http.ResponseController", func(t *testing.T) {
-		handler := WithRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+		handler := withRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			_ = http.NewResponseController(response).Flush()
 			panic("bug")
 		}), &recordingRecoveryLogger{}, &recordingRecoveryMetrics{})
@@ -130,7 +130,7 @@ func TestWithRecovery(t *testing.T) {
 	t.Run("continues a panic with http.ErrAbortHandler with no log line and no metric", func(t *testing.T) {
 		logger := &recordingRecoveryLogger{}
 		metrics := &recordingRecoveryMetrics{}
-		handler := WithRecovery(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		handler := withRecovery(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			panic(http.ErrAbortHandler)
 		}), logger, metrics)
 
@@ -147,7 +147,7 @@ func TestWithRecovery(t *testing.T) {
 		mux.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {
 			panic("bug")
 		})
-		handler := WithMetrics(WithRecovery(mux, &recordingRecoveryLogger{}, &recordingRecoveryMetrics{}), metrics)
+		handler := withMetrics(withRecovery(mux, &recordingRecoveryLogger{}, &recordingRecoveryMetrics{}), metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders/42", nil))
 
@@ -161,12 +161,13 @@ func TestWithRecovery(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			listener := &pipeListener{connections: make(chan net.Conn), closed: make(chan struct{})}
 			server := &Server{
-				Handler: WithRecovery(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+				Handler: http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 					_, _ = response.Write([]byte("part"))
 					_ = http.NewResponseController(response).Flush()
 					panic("bug")
-				}), &recordingRecoveryLogger{}, &recordingRecoveryMetrics{}),
+				}),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,

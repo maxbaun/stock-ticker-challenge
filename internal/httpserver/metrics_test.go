@@ -20,7 +20,7 @@ func TestWithMetrics(t *testing.T) {
 				time.Sleep(2 * time.Millisecond)
 				response.WriteHeader(http.StatusCreated)
 			})
-			handler := WithMetrics(mux, metrics)
+			handler := withMetrics(mux, metrics)
 
 			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/orders/42", nil))
 
@@ -37,7 +37,7 @@ func TestWithMetrics(t *testing.T) {
 			response.WriteHeader(http.StatusCreated)
 			response.WriteHeader(http.StatusInternalServerError)
 		})
-		handler := WithMetrics(mux, metrics)
+		handler := withMetrics(mux, metrics)
 		response := httptest.NewRecorder()
 
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/orders", nil))
@@ -54,7 +54,7 @@ func TestWithMetrics(t *testing.T) {
 			response.WriteHeader(http.StatusEarlyHints)
 			_, _ = response.Write([]byte("orders"))
 		})
-		handler := WithMetrics(mux, metrics)
+		handler := withMetrics(mux, metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders", nil))
 
@@ -69,7 +69,7 @@ func TestWithMetrics(t *testing.T) {
 			_, _ = response.Write([]byte("orders"))
 			response.WriteHeader(http.StatusInternalServerError)
 		})
-		handler := WithMetrics(mux, metrics)
+		handler := withMetrics(mux, metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders", nil))
 
@@ -85,7 +85,7 @@ func TestWithMetrics(t *testing.T) {
 				_, _ = response.Write([]byte("part of the orders"))
 				panic(http.ErrAbortHandler)
 			})
-			handler := WithMetrics(mux, metrics)
+			handler := withMetrics(mux, metrics)
 
 			assert.PanicsWithValue(t, http.ErrAbortHandler, func() {
 				handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders", nil))
@@ -102,7 +102,7 @@ func TestWithMetrics(t *testing.T) {
 		mux.HandleFunc("GET /orders", func(response http.ResponseWriter, _ *http.Request) {
 			_, _ = response.Write([]byte("orders"))
 		})
-		handler := WithMetrics(mux, metrics)
+		handler := withMetrics(mux, metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders", nil))
 
@@ -112,7 +112,7 @@ func TestWithMetrics(t *testing.T) {
 
 	t.Run("lets the handler flush the response through http.ResponseController", func(t *testing.T) {
 		var flushErr error
-		handler := WithMetrics(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+		handler := withMetrics(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			_, _ = response.Write([]byte("part 1"))
 			flushErr = http.NewResponseController(response).Flush()
 		}), &recordingMetrics{})
@@ -126,7 +126,7 @@ func TestWithMetrics(t *testing.T) {
 
 	t.Run("records the route unmatched for each request that matches no route", func(t *testing.T) {
 		metrics := &recordingMetrics{}
-		handler := WithMetrics(http.NewServeMux(), metrics)
+		handler := withMetrics(http.NewServeMux(), metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/missing", nil))
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/other/missing", nil))
@@ -139,7 +139,7 @@ func TestWithMetrics(t *testing.T) {
 
 	t.Run("records the method OTHER for each request with a method that is not standard", func(t *testing.T) {
 		metrics := &recordingMetrics{}
-		handler := WithMetrics(http.NewServeMux(), metrics)
+		handler := withMetrics(http.NewServeMux(), metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("FOO1", "/missing", nil))
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("get", "/missing", nil))
@@ -151,7 +151,7 @@ func TestWithMetrics(t *testing.T) {
 
 	t.Run("records the method of each request with a standard method", func(t *testing.T) {
 		metrics := &recordingMetrics{}
-		handler := WithMetrics(http.NewServeMux(), metrics)
+		handler := withMetrics(http.NewServeMux(), metrics)
 
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPatch, "/missing", nil))
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodOptions, "/missing", nil))

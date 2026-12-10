@@ -24,6 +24,7 @@ func TestServer_Run(t *testing.T) {
 			Address:         "127.0.0.1:0",
 			Handler:         http.NotFoundHandler(),
 			Logger:          logger,
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: time.Second,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -54,6 +55,7 @@ func TestServer_Run(t *testing.T) {
 			Address:         listener.Addr().String(),
 			Handler:         http.NotFoundHandler(),
 			Logger:          &recordingLogger{},
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: time.Second,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -82,6 +84,7 @@ func TestServer_Serve(t *testing.T) {
 				response.WriteHeader(http.StatusTeapot)
 			}),
 			Logger:          logger,
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: time.Second,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -126,6 +129,7 @@ func TestServer_Serve(t *testing.T) {
 		server := &Server{
 			Handler:         http.NotFoundHandler(),
 			Logger:          &recordingLogger{},
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: time.Second,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -156,6 +160,7 @@ func TestServer_Serve(t *testing.T) {
 				<-release
 			}),
 			Logger:          &recordingLogger{},
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: 10 * time.Millisecond,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -204,6 +209,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 			server := &Server{
 				Handler:         http.NotFoundHandler(),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -246,6 +252,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 					readEnds <- time.Now()
 				}),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -283,6 +290,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 					response.WriteHeader(http.StatusNoContent)
 				}),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -318,6 +326,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 					response.WriteHeader(http.StatusNoContent)
 				}),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -365,6 +374,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 					response.WriteHeader(http.StatusNoContent)
 				}),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -407,6 +417,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 					response.WriteHeader(http.StatusRequestEntityTooLarge)
 				}),
 				Logger:          &recordingLogger{},
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -440,7 +451,7 @@ func TestServer_Serve_Limits(t *testing.T) {
 }
 
 func TestServer_validate(t *testing.T) {
-	t.Run("Serve returns each problem and closes the listener when the server has no handler, no logger and no settings", func(t *testing.T) {
+	t.Run("Serve returns each problem and closes the listener when the server has no handler, no logger, no panic metrics and no settings", func(t *testing.T) {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		require.NoError(t, err)
 		server := &Server{}
@@ -449,6 +460,7 @@ func TestServer_validate(t *testing.T) {
 
 		assert.EqualError(t, err, "http server config: Handler is nil\n"+
 			"Logger is nil\n"+
+			"PanicMetrics is nil\n"+
 			"ReadHeaderTimeout must be more than 0\n"+
 			"WriteTimeout must be more than 0\n"+
 			"IdleTimeout must be more than 0\n"+
@@ -463,6 +475,7 @@ func TestServer_validate(t *testing.T) {
 		server := &Server{
 			Handler:         http.NotFoundHandler(),
 			Logger:          &recordingLogger{},
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: -time.Second,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -488,6 +501,7 @@ func TestServer_validate(t *testing.T) {
 			Address:         listener.Addr().String(),
 			Handler:         http.NotFoundHandler(),
 			Logger:          &recordingLogger{},
+			PanicMetrics:    &recordingRecoveryMetrics{},
 			ShutdownTimeout: time.Second,
 			Settings: Settings{
 				ReadHeaderTimeout: 5 * time.Second,
@@ -515,6 +529,7 @@ func TestServer_Serve_ErrorLog(t *testing.T) {
 					response.WriteHeader(http.StatusTeapot)
 				}),
 				Logger:          logger,
+				PanicMetrics:    &recordingRecoveryMetrics{},
 				ShutdownTimeout: time.Second,
 				Settings: Settings{
 					ReadHeaderTimeout: 5 * time.Second,
@@ -548,4 +563,118 @@ func TestServer_Serve_ErrorLog(t *testing.T) {
 			require.NoError(t, <-serveErr)
 		})
 	})
+}
+
+func TestServer_Serve_Middleware(t *testing.T) {
+	t.Run("recovers a panic in the handler with no middleware, returns a 500, and logs and counts the panic", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			logger := &recordingLogger{}
+			metrics := &recordingRecoveryMetrics{}
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {
+				panic("bug")
+			})
+			server := newTestServer(mux, logger, metrics)
+
+			response := serveOneRequest(t, server, "GET /orders/42 HTTP/1.1\r\nHost: test\r\n\r\n")
+
+			assert.Equal(t, http.StatusInternalServerError, response.StatusCode)
+			require.Len(t, logger.recordedContextErrors(), 1)
+			assert.Contains(t, logger.recordedContextErrors()[0], "handler panicked method=GET path=/orders/42 panic=bug")
+			assert.Equal(t, []string{"GET /orders/{id}"}, metrics.panickedRoutes)
+		})
+	})
+
+	t.Run("applies the middleware outside the recovery, with the first item as the outermost layer", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			var calls []string
+			named := func(name string) Middleware {
+				return func(next http.Handler) http.Handler {
+					return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+						calls = append(calls, name)
+						next.ServeHTTP(response, request)
+					})
+				}
+			}
+			server := newTestServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				calls = append(calls, "handler")
+			}), &recordingLogger{}, &recordingRecoveryMetrics{})
+			server.Middleware = []Middleware{named("first"), named("second")}
+
+			serveOneRequest(t, server, "GET / HTTP/1.1\r\nHost: test\r\n\r\n")
+
+			assert.Equal(t, []string{"first", "second", "handler"}, calls)
+		})
+	})
+
+	t.Run("lets WithMetrics and WithRequestLog record the 500 of a panic", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			requestMetrics := &recordingMetrics{}
+			requestLogger := &recordingRequestLogger{}
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {
+				panic("bug")
+			})
+			server := newTestServer(mux, &recordingLogger{}, &recordingRecoveryMetrics{})
+			server.Middleware = []Middleware{WithRequestLog(requestLogger), WithMetrics(requestMetrics)}
+
+			serveOneRequest(t, server, "GET /orders/42 HTTP/1.1\r\nHost: test\r\n\r\n")
+
+			require.Len(t, requestMetrics.requests, 1)
+			assert.Equal(t, http.StatusInternalServerError, requestMetrics.requests[0].status)
+			require.Len(t, requestLogger.messages, 2)
+			assert.Contains(t, requestLogger.messages[1], "request completed method=GET path=/orders/42 status=500")
+		})
+	})
+
+	t.Run("returns an error for a nil item in Middleware", func(t *testing.T) {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		server := newTestServer(http.NotFoundHandler(), &recordingLogger{}, &recordingRecoveryMetrics{})
+		server.Middleware = []Middleware{WithRequestLog(&recordingRequestLogger{}), nil}
+
+		err = server.Serve(context.Background(), listener)
+
+		assert.EqualError(t, err, "http server config: Middleware item 1 is nil")
+	})
+}
+
+func newTestServer(handler http.Handler, logger *recordingLogger, metrics *recordingRecoveryMetrics) *Server {
+	return &Server{
+		Handler:         handler,
+		Logger:          logger,
+		PanicMetrics:    metrics,
+		ShutdownTimeout: time.Second,
+		Settings: Settings{
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       10 * time.Second,
+			WriteTimeout:      15 * time.Second,
+			IdleTimeout:       120 * time.Second,
+			MaximumBodyBytes:  1024,
+		},
+	}
+}
+
+func serveOneRequest(t *testing.T, server *Server, rawRequest string) *http.Response {
+	t.Helper()
+
+	listener := &pipeListener{connections: make(chan net.Conn), closed: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.Serve(ctx, listener) }()
+
+	connection := listener.dial()
+	_, err := connection.Write([]byte(rawRequest))
+	require.NoError(t, err)
+	response, err := http.ReadResponse(bufio.NewReader(connection), nil)
+	require.NoError(t, err)
+	_, err = io.ReadAll(response.Body)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	require.NoError(t, connection.Close())
+
+	cancel()
+	require.NoError(t, <-serveErr)
+
+	return response
 }

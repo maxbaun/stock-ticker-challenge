@@ -10,7 +10,13 @@ type RequestLogger interface {
 	DebugContext(ctx context.Context, msg string, args ...any)
 }
 
-func WithRequestLog(next http.Handler, logger RequestLogger) http.Handler {
+func WithRequestLog(logger RequestLogger) Middleware {
+	return func(next http.Handler) http.Handler {
+		return withRequestLog(next, logger)
+	}
+}
+
+func withRequestLog(next http.Handler, logger RequestLogger) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		start := time.Now()
 		recorder := &statusRecorder{ResponseWriter: response, status: http.StatusOK}

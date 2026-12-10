@@ -65,15 +65,18 @@ func run(ctx context.Context) error {
 	liveness := health.New(logger.With("component", "livez"), cfg.HealthCheckTimeout, metrics.Health())
 	readiness := health.New(logger.With("component", "readyz"), cfg.HealthCheckTimeout, metrics.Health())
 
-	apiHandler := httpserver.WithRecovery(api, logger.With("component", "api"), metrics.HTTPServer())
-	apiHandler = httpserver.WithMetrics(apiHandler, metrics.HTTPServer())
-	apiHandler = httpserver.WithRequestLog(apiHandler, logger.With("component", "api"))
-	apiHandler = requestid.Handler(apiHandler)
+	apiLogger := logger.With("component", "api")
 
 	apiServer := &httpserver.Server{
-		Address:         ":" + cfg.APIPort,
-		Handler:         apiHandler,
-		Logger:          logger.With("component", "api"),
+		Address: ":" + cfg.APIPort,
+		Handler: api,
+		Middleware: []httpserver.Middleware{
+			requestid.Handler,
+			httpserver.WithRequestLog(apiLogger),
+			httpserver.WithMetrics(metrics.HTTPServer()),
+		},
+		Logger:          apiLogger,
+		PanicMetrics:    metrics.HTTPServer(),
 		ShutdownTimeout: cfg.RequestCompletionTimeout,
 		Settings:        cfg.HTTPServer,
 	}
@@ -82,6 +85,7 @@ func run(ctx context.Context) error {
 		Address:         ":" + cfg.HealthPort,
 		Handler:         health.Probes(liveness, health.UnavailableAfter(ctx, readiness)),
 		Logger:          logger.With("component", "health"),
+		PanicMetrics:    metrics.HTTPServer(),
 		ShutdownTimeout: cfg.RequestCompletionTimeout,
 		Settings:        cfg.HTTPServer,
 	}
@@ -90,6 +94,7 @@ func run(ctx context.Context) error {
 		Address:         ":" + cfg.MetricsPort,
 		Handler:         metrics.Server(),
 		Logger:          logger.With("component", "metrics"),
+		PanicMetrics:    metrics.HTTPServer(),
 		ShutdownTimeout: cfg.RequestCompletionTimeout,
 		Settings:        cfg.HTTPServer,
 	}

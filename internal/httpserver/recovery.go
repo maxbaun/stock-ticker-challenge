@@ -11,11 +11,11 @@ type RecoveryLogger interface {
 	ErrorContext(ctx context.Context, msg string, args ...any)
 }
 
-type RecoveryMetrics interface {
+type PanicMetrics interface {
 	HandlerPanicked(route string)
 }
 
-func WithRecovery(next http.Handler, logger RecoveryLogger, metrics RecoveryMetrics) http.Handler {
+func withRecovery(next http.Handler, logger RecoveryLogger, metrics PanicMetrics) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		recorder := &responseStartRecorder{ResponseWriter: response}
 

@@ -10,11 +10,17 @@ const (
 	UNMACHED_ROUTE       = "unmatched"
 )
 
-type Metrics interface {
+type RequestMetrics interface {
 	RequestCompleted(method string, route string, status int, duration time.Duration)
 }
 
-func WithMetrics(next http.Handler, metrics Metrics) http.Handler {
+func WithMetrics(metrics RequestMetrics) Middleware {
+	return func(next http.Handler) http.Handler {
+		return withMetrics(next, metrics)
+	}
+}
+
+func withMetrics(next http.Handler, metrics RequestMetrics) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		start := time.Now()
 		recorder := &statusRecorder{ResponseWriter: response, status: http.StatusOK}
