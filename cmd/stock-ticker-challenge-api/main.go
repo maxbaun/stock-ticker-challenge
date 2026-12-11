@@ -56,6 +56,10 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
+	if err := cfg.validateTimeouts(); err != nil {
+		return err
+	}
+
 	runCtx, cancel := lifecycle.WithDelayedCancel(ctx, cfg.EndpointRemovalDelay)
 	defer cancel()
 

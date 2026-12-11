@@ -198,3 +198,33 @@ func TestSettings(t *testing.T) {
 		}, serviceConfig.OrdersRetry)
 	})
 }
+
+func TestSettings_WorstCaseDuration(t *testing.T) {
+	t.Run("is 9.6s with the defaults: 3 attempts of 3s and backoffs of 200ms and 400ms", func(t *testing.T) {
+		settings := Settings{
+			AttemptTimeout:  3 * time.Second,
+			InitialBackoff:  200 * time.Millisecond,
+			MaximumAttempts: 3,
+			MaximumBackoff:  2 * time.Second,
+		}
+
+		assert.Equal(t, 9600*time.Millisecond, settings.WorstCaseDuration())
+	})
+
+	t.Run("uses the maximum backoff when the doubled backoff is larger", func(t *testing.T) {
+		settings := Settings{
+			AttemptTimeout:  time.Second,
+			InitialBackoff:  time.Second,
+			MaximumAttempts: 4,
+			MaximumBackoff:  1500 * time.Millisecond,
+		}
+
+		assert.Equal(t, 4*time.Second+time.Second+1500*time.Millisecond+1500*time.Millisecond, settings.WorstCaseDuration())
+	})
+
+	t.Run("has no backoff with one attempt", func(t *testing.T) {
+		settings := Settings{AttemptTimeout: 3 * time.Second, InitialBackoff: time.Second, MaximumAttempts: 1, MaximumBackoff: time.Second}
+
+		assert.Equal(t, 3*time.Second, settings.WorstCaseDuration())
+	})
+}

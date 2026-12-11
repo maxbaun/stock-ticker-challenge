@@ -64,6 +64,15 @@ func NewClient(config Config) (*http.Client, error) {
 	return &http.Client{Transport: &retryTransport{config: config}}, nil
 }
 
+func (settings Settings) WorstCaseDuration() time.Duration {
+	worstCase := time.Duration(settings.MaximumAttempts) * settings.AttemptTimeout
+	for attempt := 1; attempt < settings.MaximumAttempts; attempt++ {
+		worstCase += exponentialBackoff(settings.InitialBackoff, settings.MaximumBackoff, attempt)
+	}
+
+	return worstCase
+}
+
 func DefaultRetryable(response *http.Response, err error) bool {
 	if err != nil {
 		return true

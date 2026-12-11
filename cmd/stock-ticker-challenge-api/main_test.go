@@ -123,6 +123,15 @@ func TestRun(t *testing.T) {
 		assert.EqualError(t, err, "config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL needs ALPHA_VANTAGE_CACHE_ENABLED=true")
 	})
 
+	t.Run("returns an error when the timeouts do not fit inside each other", func(t *testing.T) {
+		setRequiredEnvironment(t)
+		t.Setenv("ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT", "20s")
+
+		err := run(context.Background())
+
+		assert.EqualError(t, err, "config: HTTP_SERVER_WRITE_TIMEOUT (15s) must be more than ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT (20s)")
+	})
+
 	t.Run("returns an error when SYMBOL is not valid", func(t *testing.T) {
 		setRequiredEnvironment(t)
 		t.Setenv("SYMBOL", "MSFT&apikey=x")
