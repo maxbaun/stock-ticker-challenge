@@ -97,6 +97,8 @@ flowchart TB
 
 ## Observability
 
+### Metrics
+
 Prometheus reads the metrics on port `5002`. The main metrics:
 
 | Metric | Description |
@@ -111,7 +113,7 @@ Prometheus reads the metrics on port `5002`. The main metrics:
 | `cache_requests_total` | Cache reads: `hit`, `stale` or `miss` |
 | `health_check_healthy` | Result of each health check: `1` or `0` |
 
-Recommended alerts:
+### Alerts
 
 | Alert | Condition |
 |---|---|
