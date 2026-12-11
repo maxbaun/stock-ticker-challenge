@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stock-ticker-challenge-api
+  labels:
+    app.kubernetes.io/name: stock-ticker-challenge-api
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: stock-ticker-challenge-api.local
+      http:
+        paths: 
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: stock-ticker-challenge-api
+                port:
+                  name: http

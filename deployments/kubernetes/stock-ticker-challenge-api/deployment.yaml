@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock-ticker-challenge-api
+  labels:
+    app.kubernetes.io/name: stock-ticker-challenge-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: stock-ticker-challenge-api
+  template:
+    metadata:
+      annotations:
+        prometheus.io/path: "/"
+        prometheus.io/port: "5002"
+        prometheus.io/scrape: "true"
+      labels:
+        app.kubernetes.io/name: stock-ticker-challenge-api
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: stock-ticker-challenge-api
+          image: stock-ticker-challenge-api:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 5000
+            - name: health
+              containerPort: 5001
+            - name: metrics
+              containerPort: 5002
+          env:
+            - name: GOMEMLIMIT
+              value: 115MiB
+          envFrom:
+            - configMapRef:
+                name: stock-ticker-challenge-api-config
+            - secretRef:
+                name: stock-ticker-challenge-api-secrets
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: health
+            initialDelaySeconds: 1
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 1
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi

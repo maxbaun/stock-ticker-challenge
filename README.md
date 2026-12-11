@@ -1,93 +1,128 @@
 # stock-ticker-challenge
 
+[[_TOC_]]
 
+A Go web service that returns the last `NDAYS` closing prices of the stock `SYMBOL` and the average closing price over those days.
 
-## Getting started
+## Quick start
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Get a free API key at https://www.alphavantage.co/support/#api-key.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### Docker
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/maxbaun/stock-ticker-challenge.git
-git branch -M main
-git push -uf origin main
+```bash
+cp .env.example .env
 ```
 
-## Integrate with your tools
+Edit .env and add your ALPHA_VANTAGE_API_KEY value.
 
-* [Set up project integrations](https://gitlab.com/maxbaun/stock-ticker-challenge/-/settings/integrations)
+```bash
+make dev
+curl http://localhost:5000/stock-ticker
+```
 
-## Collaborate with your team
+### Minikube
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Set `ALPHA_VANTAGE_API_KEY` in `deployments/kubernetes/stock-ticker-challenge-api/secret.yaml`.
 
-## Test and Deploy
+```bash
+make deploy
+minikube tunnel         # in a different terminal, with the Docker driver
+curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
+```
 
-Use the built-in continuous integration in GitLab.
+## Commands
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+| Command | Action |
+|---|---|
+| `make test` | Run the unit tests |
+| `make dev` | Build the image and run it on ports 5000, 5001, and 5002 |
+| `make deploy` | Build the image, load it into minikube, and apply the manifests |
 
-***
+## Configuration
 
-# Editing this README
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `ALPHA_VANTAGE_API_KEY` | yes | | Alpha Vantage API key |
+| `SYMBOL` | no | `MSFT` | Stock symbol |
+| `NDAYS` | no | `7` | Number of trading days to return, from 1 to 100 |
+| `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn`, or `error` |
+| `LOG_FORMAT` | no | `text` | `text` or `json` |
+| `API_PORT` | no | `5000` | API port |
+| `HEALTH_PORT` | no | `5001` | Health port |
+| `METRICS_PORT` | no | `5002` | Metrics port |
+| `ALPHA_VANTAGE_URL` | no | `https://www.alphavantage.co` | Alpha Vantage URL |
+| `PRICE_REFRESH_INTERVAL` | no | `2h` | Time between background refreshes of the prices |
+| `SHUTDOWN_DELAY` | no | `5s` | How long the service keeps serving after a shutdown signal |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## API
 
-## Suggestions for a good README
+| Port | Path | Description |
+|---|---|---|
+| `5000` | `GET /stock-ticker` | Closing prices and their average |
+| `5000` | `GET /` | Name of the service |
+| `5001` | `GET /livez`, `GET /readyz` | Liveness and readiness probes |
+| `5002` | `GET /` | Prometheus metrics |
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### GET /stock-ticker
 
-## Name
-Choose a self-explaining name for your project.
+```json
+{
+  "symbol": "MSFT",
+  "as_of": "2026-12-09",
+  "number_of_days": 7,
+  "average_closing_price": 419.4214,
+  "daily_closes": [
+    {"date": "2026-12-09", "closing_price": 420.55},
+    {"date": "2026-12-08", "closing_price": 418.1}
+  ]
+}
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+| Status | Condition |
+|---|---|
+| `200` | The prices are available |
+| `404` | Alpha Vantage does not know the symbol |
+| `503` | Alpha Vantage failed |
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## How it works
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```mermaid
+flowchart TB
+    Client -->|GET /stock-ticker| Service
+    Service --> Cache{Prices in cache?}
+    Cache -->|Yes| OK[200: closes and average]
+    Cache -->|No| AV[Alpha Vantage]
+    AV -->|Success| OK
+    AV -->|Failure after 3 attempts| Unavailable[503]
+    Refresher[Background refresh every 2h] --> AV
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Observability
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Prometheus reads the metrics on port `5002`. The main metrics:
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+| Metric | Description |
+|---|---|
+| `http_server_requests_total` | API requests by route and status |
+| `http_server_request_duration_seconds` | API request time |
+| `upstream_request_attempts_total` | Calls to Alpha Vantage by status |
+| `upstream_responses_total` | Alpha Vantage results: `succeeded`, `rejected`, `symbol_not_found`, or `not_valid` |
+| `price_refreshes_total` | Background refreshes: `succeeded` or `failed` |
+| `price_refresh_last_pass_timestamp_seconds` | Time of the last refresh |
+| `stock_price_age_seconds` | Age of the newest close that the API returned |
+| `cache_requests_total` | Cache reads: `hit` or `miss` |
+| `health_check_healthy` | Result of each health check: `1` or `0` |
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Recommended alerts:
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+| Alert | Condition |
+|---|---|
+| Server errors | `sum(rate(http_server_requests_total{status=~"5.."}[5m])) / sum(rate(http_server_requests_total[5m])) > 0.05` |
+| Slow API | `histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 2` |
+| Health check fails | `health_check_healthy == 0` |
+| Alpha Vantage rejects calls | `sum(rate(upstream_responses_total{result="rejected"}[5m])) > 0` |
+| Daily quota almost used | `sum(increase(upstream_request_attempts_total[24h])) > 20` |
+| Refresh stopped | `price_refresh_last_pass_timestamp_seconds > 0 and time() - price_refresh_last_pass_timestamp_seconds > 14400` |
+| Prices are old | `max(stock_price_age_seconds) > 432000` |
+| Handler panic | `increase(http_server_panics_total[5m]) > 0` |
