@@ -95,16 +95,13 @@ func run(ctx context.Context) error {
 	alphaVantageClient := newAlphaVantageClient(alphaVantage, logger, metrics)
 	cachedClient := newCachedClient(alphaVantage, alphaVantageClient, logger, metrics)
 
-	refresher, err := stockticker.NewRefresher(stockticker.RefresherConfig{
+	refresher := stockticker.NewRefresher(stockticker.RefresherConfig{
 		Interval:  cfg.PriceRefreshInterval,
 		Logger:    logger.With("component", "price-refresher"),
 		Metrics:   metrics.PriceRefresh(),
 		Refresher: cachedClient,
 		Symbol:    symbol,
 	})
-	if err != nil {
-		return err
-	}
 
 	stockTicker := stockticker.NewHandler(stockticker.HandlerConfig{
 		Days:           days,
@@ -119,9 +116,9 @@ func run(ctx context.Context) error {
 	registerRoutes(api, stockTicker)
 
 	liveness := health.New(logger.With("component", "livez"), healthCheckTimeout, metrics.Health(),
-		health.CheckFunction{Name: "price-refresher", Function: refresher.LastPassIsRecent})
+		"price-refresher", refresher.LastPassIsRecent)
 	readiness := health.New(logger.With("component", "readyz"), healthCheckTimeout, metrics.Health(),
-		health.CheckFunction{Name: "price-refresher", Function: refresher.PricesLoaded})
+		"price-refresher", refresher.PricesLoaded)
 
 	apiLogger := logger.With("component", "api")
 

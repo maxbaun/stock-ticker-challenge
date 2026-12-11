@@ -4,27 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"sync"
 	"time"
 )
-
-type Check interface {
-	ComponentName() string
-	Check(ctx context.Context) error
-}
-
-type CheckFunction struct {
-	Name     string
-	Function func(ctx context.Context) error
-}
-
-func (check CheckFunction) ComponentName() string {
-	return check.Name
-}
-
-func (check CheckFunction) Check(ctx context.Context) error {
-	return check.Function(ctx)
-}
 
 type Logger interface {
 	Error(msg string, args ...any)
@@ -32,16 +13,18 @@ type Logger interface {
 
 type Health struct {
 	logger       Logger
-	checks       []Check
+	name         string
+	check        func(ctx context.Context) error
 	checkTimeout time.Duration
 	metrics      Metrics
 }
 
-func New(logger Logger, checkTimeout time.Duration, metrics Metrics, checks ...Check) *Health {
+func New(logger Logger, checkTimeout time.Duration, metrics Metrics, name string, check func(ctx context.Context) error) *Health {
 	return &Health{
-		checks:       checks,
-		checkTimeout: checkTimeout,
 		logger:       logger,
+		name:         name,
+		check:        check,
+		checkTimeout: checkTimeout,
 		metrics:      metrics,
 	}
 }
@@ -56,41 +39,29 @@ func (health *Health) ServeHTTP(response http.ResponseWriter, request *http.Requ
 	ctx, cancel := context.WithTimeout(request.Context(), health.checkTimeout)
 	defer cancel()
 
-	statuses := make([]status, len(health.checks))
-	var checks sync.WaitGroup
-	for index, healthCheck := range health.checks {
-		checks.Go(func() {
-			statuses[index] = health.runCheck(ctx, healthCheck)
-		})
-	}
-	checks.Wait()
+	checkStatus := health.runCheck(ctx)
 
 	response.Header().Set("Content-Type", "application/json")
-	for _, checkStatus := range statuses {
-		if checkStatus.Error != "" {
-			response.WriteHeader(http.StatusServiceUnavailable)
-			break
-		}
+	if checkStatus.Error != "" {
+		response.WriteHeader(http.StatusServiceUnavailable)
 	}
 
-	_ = json.NewEncoder(response).Encode(statuses)
+	_ = json.NewEncoder(response).Encode(checkStatus)
 }
 
-func (health *Health) runCheck(ctx context.Context, healthCheck Check) status {
-	name := healthCheck.ComponentName()
-
+func (health *Health) runCheck(ctx context.Context) status {
 	start := time.Now()
-	err := healthCheck.Check(ctx)
+	err := health.check(ctx)
 	duration := time.Since(start)
 
 	if err != nil {
-		health.metrics.CheckFailed(name, duration)
-		health.logger.Error("health check failed", "check", name, "error", err)
+		health.metrics.CheckFailed(health.name, duration)
+		health.logger.Error("health check failed", "check", health.name, "error", err)
 
-		return status{Component: name, Status: "unhealthy", Error: err.Error()}
+		return status{Component: health.name, Status: "unhealthy", Error: err.Error()}
 	}
 
-	health.metrics.CheckPassed(name, duration)
+	health.metrics.CheckPassed(health.name, duration)
 
-	return status{Component: name, Status: "healthy"}
+	return status{Component: health.name, Status: "healthy"}
 }

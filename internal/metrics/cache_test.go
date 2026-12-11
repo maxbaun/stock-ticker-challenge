@@ -32,7 +32,7 @@ func TestCache_Hit(t *testing.T) {
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="hit"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_refreshes_skipped_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -48,7 +48,7 @@ func TestCache_Miss(t *testing.T) {
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="miss"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_refreshes_skipped_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -80,7 +80,7 @@ func TestCache_LoadSucceeded(t *testing.T) {
 			cache_load_duration_seconds_sum{cache="users"} 1
 			cache_load_duration_seconds_count{cache="users"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_refreshes_skipped_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -112,7 +112,7 @@ func TestCache_LoadFailed(t *testing.T) {
 			cache_load_duration_seconds_sum{cache="users"} 1
 			cache_load_duration_seconds_count{cache="users"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_refreshes_skipped_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -128,23 +128,7 @@ func TestCache_Stale(t *testing.T) {
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="stale"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_refreshes_skipped_total")
-		assert.NoError(t, err)
-	})
-}
-
-func TestCache_RefreshSkipped(t *testing.T) {
-	t.Run("counts a refresh that did not call the upstream", func(t *testing.T) {
-		metrics := New(discardLogger{})
-
-		metrics.Cache().RefreshSkipped("users")
-
-		expected := `
-			# HELP cache_refreshes_skipped_total Refreshes that did not call the upstream because the stored value is from this refresh interval.
-			# TYPE cache_refreshes_skipped_total counter
-			cache_refreshes_skipped_total{cache="users"} 1
-		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_refreshes_skipped_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }

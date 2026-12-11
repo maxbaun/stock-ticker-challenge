@@ -11,7 +11,6 @@ type Cache struct {
 	requests     *prometheus.CounterVec
 	loads        *prometheus.CounterVec
 	loadDuration *prometheus.HistogramVec
-	skips        *prometheus.CounterVec
 }
 
 func (metrics *Metrics) Cache() *Cache {
@@ -31,10 +30,6 @@ func newCache(registry *prometheus.Registry) *Cache {
 		loadDuration: promauto.With(registry).NewHistogramVec(prometheus.HistogramOpts{
 			Name: "cache_load_duration_seconds",
 			Help: "Time of a load by a cache.",
-		}, []string{"cache"}),
-		skips: promauto.With(registry).NewCounterVec(prometheus.CounterOpts{
-			Name: "cache_refreshes_skipped_total",
-			Help: "Refreshes that did not call the upstream because the stored value is from this refresh interval.",
 		}, []string{"cache"}),
 	}
 }
@@ -59,8 +54,4 @@ func (cache *Cache) LoadSucceeded(name string, duration time.Duration) {
 func (cache *Cache) LoadFailed(name string, duration time.Duration) {
 	cache.loads.WithLabelValues(name, "failure").Inc()
 	cache.loadDuration.WithLabelValues(name).Observe(duration.Seconds())
-}
-
-func (cache *Cache) RefreshSkipped(name string) {
-	cache.skips.WithLabelValues(name).Inc()
 }

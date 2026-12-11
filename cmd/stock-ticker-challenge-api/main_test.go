@@ -169,12 +169,6 @@ func TestNewAlphaVantageConfig(t *testing.T) {
 
 		assert.Equal(t, time.Hour, alphaVantage.Cache.TimeToLive)
 	})
-
-	t.Run("gives the cache the price refresh interval", func(t *testing.T) {
-		alphaVantage := newAlphaVantageConfig(alphavantage.Settings{}, 30*time.Minute)
-
-		assert.Equal(t, 30*time.Minute, alphaVantage.Cache.RefreshInterval)
-	})
 }
 
 func setRequiredEnvironment(t *testing.T) {

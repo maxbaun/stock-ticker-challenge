@@ -19,14 +19,11 @@ type Metrics interface {
 
 	LoadSucceeded(name string, duration time.Duration)
 	LoadFailed(name string, duration time.Duration)
-
-	RefreshSkipped(name string)
 }
 
 type Settings struct {
-	LoadTimeout     time.Duration
-	RefreshInterval time.Duration
-	TimeToLive      time.Duration
+	LoadTimeout time.Duration
+	TimeToLive  time.Duration
 }
 
 type Config struct {
@@ -73,13 +70,6 @@ func (cache *ReadThrough) DailyCloses(ctx context.Context, symbol stockticker.Sy
 }
 
 func (cache *ReadThrough) Refresh(ctx context.Context, symbol stockticker.Symbol) error {
-	if entry, found := cache.store.Get(symbol); found && time.Since(entry.StoredAt) < cache.config.RefreshInterval {
-		cache.config.Metrics.RefreshSkipped(cache.config.Name)
-		cache.config.Logger.DebugContext(ctx, "refresh skipped, the stored value is from this interval", "symbol", symbol.String(), "stored_at", entry.StoredAt)
-
-		return nil
-	}
-
 	_, err := cache.sharedLoads.Do(ctx, symbol, func(detachedContext context.Context) ([]stockticker.DailyClose, error) {
 		return cache.loadAndStore(detachedContext, symbol)
 	})

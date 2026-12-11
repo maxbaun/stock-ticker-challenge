@@ -131,7 +131,6 @@ type recordingMetrics struct {
 	hits           int
 	stales         int
 	misses         int
-	skips          int
 	succeededLoads []time.Duration
 	failedLoads    []time.Duration
 }
@@ -157,13 +156,6 @@ func (metrics *recordingMetrics) Miss(string) {
 	metrics.misses++
 }
 
-func (metrics *recordingMetrics) RefreshSkipped(string) {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
-
-	metrics.skips++
-}
-
 func (metrics *recordingMetrics) LoadSucceeded(_ string, duration time.Duration) {
 	metrics.mutex.Lock()
 	defer metrics.mutex.Unlock()
@@ -178,11 +170,11 @@ func (metrics *recordingMetrics) LoadFailed(_ string, duration time.Duration) {
 	metrics.failedLoads = append(metrics.failedLoads, duration)
 }
 
-func (metrics *recordingMetrics) counts() (hits int, stales int, misses int, skips int) {
+func (metrics *recordingMetrics) counts() (hits int, stales int, misses int) {
 	metrics.mutex.Lock()
 	defer metrics.mutex.Unlock()
 
-	return metrics.hits, metrics.stales, metrics.misses, metrics.skips
+	return metrics.hits, metrics.stales, metrics.misses
 }
 
 func (metrics *recordingMetrics) loadDurations() (succeeded []time.Duration, failed []time.Duration) {
@@ -216,9 +208,8 @@ func testCloses(price float64) []stockticker.DailyClose {
 }
 
 var testSettings = Settings{
-	LoadTimeout:     time.Second,
-	RefreshInterval: time.Hour,
-	TimeToLive:      2 * time.Hour,
+	LoadTimeout: time.Second,
+	TimeToLive:  2 * time.Hour,
 }
 
 func newTestCache(reader stockticker.PriceReader) (*ReadThrough, *recordingLogger, *recordingMetrics) {

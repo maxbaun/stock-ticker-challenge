@@ -24,7 +24,7 @@ func TestReadThrough_DailyCloses(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, testCloses(420.55), closes)
 			assert.Equal(t, 1, reader.loadCount())
-			_, _, misses, _ := metrics.counts()
+			_, _, misses := metrics.counts()
 			assert.Equal(t, 1, misses)
 		})
 	})
@@ -42,7 +42,7 @@ func TestReadThrough_DailyCloses(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, testCloses(420.55), closes)
 			assert.Equal(t, 1, reader.loadCount())
-			hits, _, _, _ := metrics.counts()
+			hits, _, _ := metrics.counts()
 			assert.Equal(t, 1, hits)
 		})
 	})
@@ -60,7 +60,7 @@ func TestReadThrough_DailyCloses(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, testCloses(420.55), closes)
 			assert.Equal(t, 1, reader.loadCount())
-			_, stales, _, _ := metrics.counts()
+			_, stales, _ := metrics.counts()
 			assert.Equal(t, 1, stales)
 		})
 	})
@@ -100,7 +100,7 @@ func TestReadThrough_DailyCloses(t *testing.T) {
 				assert.Equal(t, testCloses(420.55), <-results)
 			}
 			assert.Equal(t, 1, reader.loadCount())
-			_, _, misses, _ := metrics.counts()
+			_, _, misses := metrics.counts()
 			assert.Equal(t, 3, misses)
 		})
 	})
@@ -216,35 +216,19 @@ func TestReadThrough_Refresh(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, testCloses(420.55), closes)
 			assert.Equal(t, 1, reader.loadCount())
-			hits, _, misses, _ := metrics.counts()
+			hits, _, misses := metrics.counts()
 			assert.Equal(t, 1, hits)
 			assert.Equal(t, 0, misses)
 		})
 	})
 
-	t.Run("skips the load and counts a skip when the stored prices are from this refresh interval", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			reader := &scriptedReader{results: []loadResult{{closes: testCloses(420.55)}}}
-			cache, _, metrics := newTestCache(reader)
-			require.NoError(t, cache.Refresh(context.Background(), testSymbol(t)))
-
-			time.Sleep(testSettings.RefreshInterval - time.Nanosecond)
-			err := cache.Refresh(context.Background(), testSymbol(t))
-
-			require.NoError(t, err)
-			assert.Equal(t, 1, reader.loadCount())
-			_, _, _, skips := metrics.counts()
-			assert.Equal(t, 1, skips)
-		})
-	})
-
-	t.Run("loads again when the stored prices are from an earlier refresh interval", func(t *testing.T) {
+	t.Run("loads again when the store has prices", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			reader := &scriptedReader{results: []loadResult{{closes: testCloses(420.55)}, {closes: testCloses(421.10)}}}
 			cache, _, _ := newTestCache(reader)
 			require.NoError(t, cache.Refresh(context.Background(), testSymbol(t)))
 
-			time.Sleep(testSettings.RefreshInterval)
+			time.Sleep(time.Hour)
 			err := cache.Refresh(context.Background(), testSymbol(t))
 			require.NoError(t, err)
 			closes, err := cache.DailyCloses(context.Background(), testSymbol(t))
@@ -262,7 +246,7 @@ func TestReadThrough_Refresh(t *testing.T) {
 			cache, _, _ := newTestCache(reader)
 			require.NoError(t, cache.Refresh(context.Background(), testSymbol(t)))
 
-			time.Sleep(testSettings.RefreshInterval)
+			time.Sleep(time.Hour)
 			err := cache.Refresh(context.Background(), testSymbol(t))
 			require.ErrorIs(t, err, loadErr)
 			closes, err := cache.DailyCloses(context.Background(), testSymbol(t))

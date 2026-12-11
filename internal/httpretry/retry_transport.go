@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"time"
 )
 
@@ -26,15 +25,7 @@ func (transport *retryTransport) sendWithRetryLoop(request *http.Request) (respo
 	host := request.URL.Host
 
 	for attempt := 1; ; attempt++ {
-		body := request.Body
-		if attempt > 1 && request.GetBody != nil {
-			var err error
-			if body, err = request.GetBody(); err != nil {
-				return nil, attempt - 1, false, fmt.Errorf("get the request body again for attempt %d: %w", attempt, err)
-			}
-		}
-
-		response, err = transport.sendAttempt(request, body, attempt)
+		response, err = transport.sendAttempt(request, attempt)
 
 		if !transport.config.Retryable(response, err) {
 			completed := err == nil
@@ -51,7 +42,7 @@ func (transport *retryTransport) sendWithRetryLoop(request *http.Request) (respo
 
 		failure := describeResponseFailure(response, err)
 
-		wait, reasonToStop := transport.waitBeforeRetry(request, attempt, response)
+		wait, reasonToStop := transport.waitBeforeRetry(request, attempt)
 		if reasonToStop != "" {
 			logger.InfoContext(request.Context(), "attempt failed, no retry", "method", request.Method, "host", host, "attempt", attempt, "reason", reasonToStop, "failure", failure)
 			return response, attempt, false, errorWithAttemptCount(err, attempt)
@@ -90,7 +81,7 @@ func (transport *retryTransport) recordRequest(request *http.Request, completed 
 	transport.config.Logger.DebugContext(request.Context(), "request ended", "method", request.Method, "host", request.URL.Host, "result", outcome, "duration", duration.Round(time.Microsecond), "attempts", attempts)
 }
 
-func (transport *retryTransport) sendAttempt(request *http.Request, body io.ReadCloser, number int) (response *http.Response, err error) {
+func (transport *retryTransport) sendAttempt(request *http.Request, number int) (response *http.Response, err error) {
 	name := transport.config.Name
 	metrics := transport.config.Metrics
 	logger := transport.config.Logger
@@ -101,7 +92,6 @@ func (transport *retryTransport) sendAttempt(request *http.Request, body io.Read
 	ctx, cancel := context.WithTimeout(request.Context(), transport.config.AttemptTimeout)
 
 	attemptRequest := request.Clone(ctx)
-	attemptRequest.Body = body
 
 	roundTripStartTime := time.Now()
 	response, err = transport.config.Transport.RoundTrip(attemptRequest)
@@ -129,25 +119,13 @@ func (transport *retryTransport) sendAttempt(request *http.Request, body io.Read
 	return response, nil
 }
 
-func (transport *retryTransport) waitBeforeRetry(request *http.Request, attempt int, response *http.Response) (wait time.Duration, reasonToStop string) {
-	if !canResend(request) {
-		return 0, "the request cannot be sent again"
-	}
-
+func (transport *retryTransport) waitBeforeRetry(request *http.Request, attempt int) (wait time.Duration, reasonToStop string) {
 	if attempt >= transport.config.MaximumAttempts {
 		return 0, "no attempts remain"
 	}
 
 	backoff := exponentialBackoff(transport.config.InitialBackoff, transport.config.MaximumBackoff, attempt)
 	wait = backoff - time.Duration(transport.config.RandomJitterFactor()*transport.config.Jitter*float64(backoff))
-
-	if retryAfter := parseRetryAfter(response); retryAfter > 0 {
-		if retryAfter > transport.config.MaximumBackoff {
-			return 0, fmt.Sprintf("the upstream retry time %s is more than the maximum backoff", retryAfter)
-		}
-
-		wait = max(wait, retryAfter)
-	}
 
 	if deadline, hasDeadline := request.Context().Deadline(); hasDeadline && time.Until(deadline) <= wait {
 		return 0, "the request deadline ends before the next attempt"
@@ -168,19 +146,6 @@ func (transport *retryTransport) drainAndClose(response *http.Response) {
 	}
 
 	_ = response.Body.Close()
-}
-
-func canResend(request *http.Request) bool {
-	if request.Body != nil && request.Body != http.NoBody && request.GetBody == nil {
-		return false
-	}
-
-	switch request.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, http.MethodPut, http.MethodDelete:
-		return true
-	}
-
-	return false
 }
 
 func describeResponseFailure(response *http.Response, err error) string {
@@ -211,24 +176,6 @@ func exponentialBackoff(initial time.Duration, maximum time.Duration, attempt in
 	}
 
 	return backoff
-}
-
-func parseRetryAfter(response *http.Response) time.Duration {
-	if response == nil {
-		return 0
-	}
-
-	value := response.Header.Get("Retry-After")
-
-	if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
-		return time.Duration(seconds) * time.Second
-	}
-
-	if date, err := http.ParseTime(value); err == nil {
-		return max(time.Until(date), 0)
-	}
-
-	return 0
 }
 
 type cancelOnCloseBody struct {

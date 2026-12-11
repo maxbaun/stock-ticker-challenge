@@ -38,16 +38,8 @@ type Refresher struct {
 	pricesLoaded bool
 }
 
-func NewRefresher(config RefresherConfig) (*Refresher, error) {
-	if config.Interval <= 0 {
-		return nil, errors.New("the refresh interval must be more than 0")
-	}
-
-	if config.Symbol == (Symbol{}) {
-		return nil, errors.New("the refresher has no symbol")
-	}
-
-	return &Refresher{config: config, lastPassEnd: time.Now()}, nil
+func NewRefresher(config RefresherConfig) *Refresher {
+	return &Refresher{config: config, lastPassEnd: time.Now()}
 }
 
 func (refresher *Refresher) Run(ctx context.Context) error {

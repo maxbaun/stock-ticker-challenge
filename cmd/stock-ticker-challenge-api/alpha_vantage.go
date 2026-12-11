@@ -27,9 +27,8 @@ type alphaVantageConfig struct {
 func newAlphaVantageConfig(client alphavantage.Settings, refreshInterval time.Duration) alphaVantageConfig {
 	return alphaVantageConfig{
 		Cache: cache.Settings{
-			LoadTimeout:     cacheLoadTimeout,
-			RefreshInterval: refreshInterval,
-			TimeToLive:      refreshIntervalsInCacheTimeToLive * refreshInterval,
+			LoadTimeout: cacheLoadTimeout,
+			TimeToLive:  refreshIntervalsInCacheTimeToLive * refreshInterval,
 		},
 		Client: client,
 		Retry: httpretry.Settings{

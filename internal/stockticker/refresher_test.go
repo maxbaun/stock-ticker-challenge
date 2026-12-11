@@ -35,15 +35,13 @@ func newRefresherTestWithInterval(t *testing.T, interval time.Duration, errs map
 		upstream: &recordingPriceRefresher{errs: errs},
 	}
 
-	refresher, err := NewRefresher(RefresherConfig{
+	test.refresher = NewRefresher(RefresherConfig{
 		Interval:  interval,
 		Logger:    test.logger,
 		Metrics:   test.metrics,
 		Refresher: test.upstream,
 		Symbol:    mustParseSymbol(t, "MSFT"),
 	})
-	require.NoError(t, err)
-	test.refresher = refresher
 
 	return test
 }
@@ -69,20 +67,6 @@ func mustParseSymbol(t *testing.T, value string) Symbol {
 	require.NoError(t, err)
 
 	return symbol
-}
-
-func TestNewRefresher(t *testing.T) {
-	t.Run("returns an error when the interval is 0", func(t *testing.T) {
-		_, err := NewRefresher(RefresherConfig{Symbol: mustParseSymbol(t, "MSFT")})
-
-		assert.EqualError(t, err, "the refresh interval must be more than 0")
-	})
-
-	t.Run("returns an error when there is no symbol", func(t *testing.T) {
-		_, err := NewRefresher(RefresherConfig{Interval: refreshInterval})
-
-		assert.EqualError(t, err, "the refresher has no symbol")
-	})
 }
 
 func TestRefresher_Run(t *testing.T) {
