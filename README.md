@@ -227,8 +227,19 @@ example `500ms`, `5s` or `1m`.
 | `ALPHA_VANTAGE_CACHE_STORE_TIMEOUT` | no | `1s` | Time limit of one read or write of the cache store. |
 | `ALPHA_VANTAGE_CACHE_MAXIMUM_ENTRIES` | no | `1000` | Largest number of symbols in the cache. When it is full, a random symbol is removed. |
 
-`REQUEST_COMPLETION_TIMEOUT` must not be less than `HTTP_SERVER_WRITE_TIMEOUT`.
-`terminationGracePeriodSeconds` must be more than `ENDPOINT_REMOVAL_DELAY` +
+The timeouts must fit inside each other. The service does not start, and
+names each problem, when:
+
+- `ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT` is not more than the worst case of the
+  retries: `ALPHA_VANTAGE_RETRY_MAXIMUM_ATTEMPTS` ×
+  `ALPHA_VANTAGE_RETRY_ATTEMPT_TIMEOUT`, plus each backoff (9.6s with the
+  defaults).
+- `HTTP_SERVER_WRITE_TIMEOUT` is not more than
+  `ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT`.
+- `REQUEST_COMPLETION_TIMEOUT` is less than `HTTP_SERVER_WRITE_TIMEOUT`.
+
+`terminationGracePeriodSeconds` is in the manifest, so the service cannot
+check it. It must be more than `ENDPOINT_REMOVAL_DELAY` +
 `REQUEST_COMPLETION_TIMEOUT`.
 
 ## Tests
