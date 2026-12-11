@@ -1,16 +1,14 @@
 # Runbook
 
-## No prices: Alpha Vantage fails and the cache is empty
+## The API returns 503 before the first price load
 
-This is a state where the service cannot answer.
-
-### Signs
+### Symptoms
 
 - `kubectl get pods -l app.kubernetes.io/name=stock-ticker-challenge-api` shows the pod `0/1` ready or in `CrashLoopBackOff`.
 - The ingress returns 503 for `/stock-ticker`.
-- Alerts: "Health check fails"
+- The "Health check fails" alert fires.
 
-### Find the cause
+### Diagnosis
 
 1. Read the logs:
 
@@ -42,14 +40,14 @@ This is a state where the service cannot answer.
    sum by (status) (increase(upstream_request_attempts_total[15m]))
    ```
 
-### Fix
+### Remediation
 
 - **No key or a bad key.** Set the key and restart.
 - **Daily quota used up.** Use another key or wait for a daily reset.
-- **Alpha Vantage down.** No action is needed. The refresher retries after 5s, then doubles the wait up to 5 minutes. 
-- **Long outage.** Point `ALPHA_VANTAGE_URL` in the ConfigMap at another endpoint that serves the same API. 
+- **Alpha Vantage down.** No action is needed. The refresher retries after 5s, then doubles the wait up to 5 minutes.
+- **Long outage.** Set `ALPHA_VANTAGE_URL` in the ConfigMap to another endpoint that serves the same API, then restart.
 
-### Check
+### Verify recovery
 
 ```bash
 kubectl rollout status deployment/stock-ticker-challenge-api
