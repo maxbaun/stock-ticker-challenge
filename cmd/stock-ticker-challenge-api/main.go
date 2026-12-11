@@ -22,10 +22,9 @@ import (
 )
 
 const (
-	HEALTH_CHECK_TIMEOUT       = time.Second
-	REQUEST_COMPLETION_TIMEOUT = 15 * time.Second
-	RESPONSE_MAX_AGE           = time.Minute
-	SERVICE_NAME               = "stock-ticker-challenge-api"
+	healthCheckTimeout       = time.Second
+	requestCompletionTimeout = 15 * time.Second
+	responseMaxAge           = time.Minute
 )
 
 var httpServerSettings = httpserver.Settings{
@@ -82,7 +81,7 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("config: SYMBOL: %w", err)
 	}
 
-	days, err := stockticker.NewNumberOfDays(cfg.NumberOfDays, alphavantage.MAXIMUM_DAILY_DAYS)
+	days, err := stockticker.NewNumberOfDays(cfg.NumberOfDays, alphavantage.MaximumDailyDays)
 	if err != nil {
 		return fmt.Errorf("config: NDAYS: %w", err)
 	}
@@ -93,32 +92,22 @@ func run(ctx context.Context) error {
 
 	alphaVantage := newAlphaVantageConfig(cfg.AlphaVantage, cfg.PriceRefreshInterval)
 
-	alphaVantageClient, err := newAlphaVantageClient(alphaVantage, logger, metrics)
-	if err != nil {
-		return err
-	}
+	alphaVantageClient := newAlphaVantageClient(alphaVantage, logger, metrics)
+	cachedClient := newCachedClient(alphaVantage, alphaVantageClient, logger, metrics)
 
-	cachedClient, err := newCachedClient(alphaVantage, alphaVantageClient, logger, metrics)
-	if err != nil {
-		return err
-	}
-
-	refresher, err := stockticker.NewRefresher(stockticker.RefresherConfig{
+	refresher := stockticker.NewRefresher(stockticker.RefresherConfig{
 		Interval:  cfg.PriceRefreshInterval,
 		Logger:    logger.With("component", "price-refresher"),
 		Metrics:   metrics.PriceRefresh(),
 		Refresher: cachedClient,
 		Symbol:    symbol,
 	})
-	if err != nil {
-		return err
-	}
 
 	stockTicker := stockticker.NewHandler(stockticker.HandlerConfig{
 		Days:           days,
 		Logger:         logger.With("component", "stock-ticker"),
 		Metrics:        metrics.StockTicker(),
-		ResponseMaxAge: RESPONSE_MAX_AGE,
+		ResponseMaxAge: responseMaxAge,
 		Service:        stockticker.NewService(cachedClient),
 		Symbol:         symbol,
 	})
@@ -126,10 +115,10 @@ func run(ctx context.Context) error {
 	api := http.NewServeMux()
 	registerRoutes(api, stockTicker)
 
-	liveness := health.New(logger.With("component", "livez"), HEALTH_CHECK_TIMEOUT, metrics.Health(),
-		health.CheckFunction{Name: "price-refresher", Function: refresher.LastPassIsRecent})
-	readiness := health.New(logger.With("component", "readyz"), HEALTH_CHECK_TIMEOUT, metrics.Health(),
-		health.CheckFunction{Name: "price-refresher", Function: refresher.PricesLoaded})
+	liveness := health.New(logger.With("component", "livez"), healthCheckTimeout, metrics.Health(),
+		"price-refresher", refresher.LastPassIsRecent)
+	readiness := health.New(logger.With("component", "readyz"), healthCheckTimeout, metrics.Health(),
+		"price-refresher", refresher.PricesLoaded)
 
 	apiLogger := logger.With("component", "api")
 
@@ -143,7 +132,7 @@ func run(ctx context.Context) error {
 		},
 		Logger:          apiLogger,
 		PanicMetrics:    metrics.HTTPServer(),
-		ShutdownTimeout: REQUEST_COMPLETION_TIMEOUT,
+		ShutdownTimeout: requestCompletionTimeout,
 		Settings:        httpServerSettings,
 	}
 
@@ -152,7 +141,7 @@ func run(ctx context.Context) error {
 		Handler:         health.Probes(liveness, health.UnavailableAfter(ctx, readiness)),
 		Logger:          logger.With("component", "health"),
 		PanicMetrics:    metrics.HTTPServer(),
-		ShutdownTimeout: REQUEST_COMPLETION_TIMEOUT,
+		ShutdownTimeout: requestCompletionTimeout,
 		Settings:        httpServerSettings,
 	}
 
@@ -161,7 +150,7 @@ func run(ctx context.Context) error {
 		Handler:         metrics.Server(),
 		Logger:          logger.With("component", "metrics"),
 		PanicMetrics:    metrics.HTTPServer(),
-		ShutdownTimeout: REQUEST_COMPLETION_TIMEOUT,
+		ShutdownTimeout: requestCompletionTimeout,
 		Settings:        httpServerSettings,
 	}
 

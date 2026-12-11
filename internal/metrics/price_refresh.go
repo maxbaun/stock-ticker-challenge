@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	REFRESH_RESULT_FAILED    = "failed"
-	REFRESH_RESULT_SUCCEEDED = "succeeded"
+	refreshResultFailed    = "failed"
+	refreshResultSucceeded = "succeeded"
 )
 
 type PriceRefresh struct {
@@ -35,11 +35,11 @@ func newPriceRefresh(registry *prometheus.Registry) *PriceRefresh {
 }
 
 func (priceRefresh *PriceRefresh) RefreshSucceeded() {
-	priceRefresh.refreshes.WithLabelValues(REFRESH_RESULT_SUCCEEDED).Inc()
+	priceRefresh.refreshes.WithLabelValues(refreshResultSucceeded).Inc()
 }
 
 func (priceRefresh *PriceRefresh) RefreshFailed() {
-	priceRefresh.refreshes.WithLabelValues(REFRESH_RESULT_FAILED).Inc()
+	priceRefresh.refreshes.WithLabelValues(refreshResultFailed).Inc()
 }
 
 func (priceRefresh *PriceRefresh) RefreshPassCompleted(completedAt time.Time) {

@@ -20,14 +20,9 @@ func (logger *recordingLogger) Error(msg string, args ...any) {
 	logger.errors = append(logger.errors, formatLine(msg, args))
 }
 
-type stubHealthCheck struct {
-	name string
-	err  error
+func returns(err error) func(context.Context) error {
+	return func(context.Context) error { return err }
 }
-
-func (check stubHealthCheck) ComponentName() string { return check.name }
-
-func (check stubHealthCheck) Check(context.Context) error { return check.err }
 
 type discardMetrics struct{}
 

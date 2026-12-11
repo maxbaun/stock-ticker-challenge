@@ -18,11 +18,11 @@ import (
 	"stock-ticker-challenge/internal/stockticker"
 )
 
-const RATE_LIMIT_BODY = `{"Information": "Thank you for using Alpha Vantage! Please consider spreading out your free API requests more sparingly (1 request per second). You may subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to lift the free key rate limit (25 requests per day), raise the per-second burst limit, and instantly unlock all premium endpoints"}`
+const rateLimitBody = `{"Information": "Thank you for using Alpha Vantage! Please consider spreading out your free API requests more sparingly (1 request per second). You may subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to lift the free key rate limit (25 requests per day), raise the per-second burst limit, and instantly unlock all premium endpoints"}`
 
-const DAILY_QUOTA_BODY = `{"Information": "We have detected your API key as test-key and our standard API rate limit is 25 requests per day. Please subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to instantly remove all daily rate limits."}`
+const dailyQuotaBody = `{"Information": "We have detected your API key as test-key and our standard API rate limit is 25 requests per day. Please subscribe to any of the premium plans at https://www.alphavantage.co/premium/ to instantly remove all daily rate limits."}`
 
-const PRICES_BODY = `{"Time Series (Daily)": {"2026-12-09": {"4. close": "420.5500"}}}`
+const pricesBody = `{"Time Series (Daily)": {"2026-12-09": {"4. close": "420.5500"}}}`
 
 func newTestAlphaVantageClient(t *testing.T, bodies ...string) (*alphavantage.Client, *atomic.Int32) {
 	t.Helper()
@@ -35,14 +35,10 @@ func newTestAlphaVantageClient(t *testing.T, bodies ...string) (*alphavantage.Cl
 	t.Cleanup(server.Close)
 
 	alphaVantage := newAlphaVantageConfig(alphavantage.Settings{APIKey: "test-key", BaseURL: server.URL}, time.Hour)
-	alphaVantage.RateLimit.RequestsPerSecond = 1000
 	alphaVantage.Retry.InitialBackoff = time.Millisecond
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	client, err := newAlphaVantageClient(alphaVantage, logger, metrics.New(logger))
-	require.NoError(t, err)
-
-	return client, &calls
+	return newAlphaVantageClient(alphaVantage, logger, metrics.New(logger)), &calls
 }
 
 func TestNewAlphaVantageClient(t *testing.T) {
@@ -50,7 +46,7 @@ func TestNewAlphaVantageClient(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("retries a rate limit in a 200 body and returns the prices of the next attempt", func(t *testing.T) {
-		client, calls := newTestAlphaVantageClient(t, RATE_LIMIT_BODY, PRICES_BODY)
+		client, calls := newTestAlphaVantageClient(t, rateLimitBody, pricesBody)
 
 		closes, err := client.DailyCloses(context.Background(), symbol)
 
@@ -60,7 +56,7 @@ func TestNewAlphaVantageClient(t *testing.T) {
 	})
 
 	t.Run("returns ErrRateLimited without the API key after the last attempt", func(t *testing.T) {
-		client, calls := newTestAlphaVantageClient(t, DAILY_QUOTA_BODY)
+		client, calls := newTestAlphaVantageClient(t, dailyQuotaBody)
 
 		_, err := client.DailyCloses(context.Background(), symbol)
 

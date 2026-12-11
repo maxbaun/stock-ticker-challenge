@@ -19,7 +19,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -31,7 +31,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -50,7 +49,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -62,7 +61,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -82,7 +80,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{err: errors.New("connection reset")},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -94,7 +92,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -110,7 +107,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -122,7 +119,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -143,7 +139,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("returns the last response when no attempts remain", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -155,7 +151,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -171,7 +166,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			connectionRefused := errors.New("connection refused")
 			upstream := &scriptedTransport{responses: []scriptedResponse{{err: connectionRefused}}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -183,7 +178,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -199,7 +193,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusNotFound}}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -211,7 +205,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -230,7 +223,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusNotFound},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -245,7 +238,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -265,7 +257,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 			}}
 			retryRuleCalls := 0
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -281,7 +273,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/orders/42", nil)
 			require.NoError(t, err)
 
@@ -301,7 +292,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 			}}
 			logger := &recordingLogger{}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -316,7 +307,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/orders/42", nil)
 			require.NoError(t, err)
 
@@ -331,7 +321,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("does not send a request again when the retry rule of the upstream says not to", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -346,7 +336,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -358,96 +347,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		})
 	})
 
-	t.Run("waits for the Retry-After time when it is longer than the backoff", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{
-				{statusCode: http.StatusTooManyRequests, retryAfter: "30"},
-				{statusCode: http.StatusOK},
-			}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			start := time.Now()
-			_, err = client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, 30*time.Second, time.Since(start))
-		})
-	})
-
-	t.Run("waits for the Retry-After date when it is later than the backoff", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{
-				{statusCode: http.StatusServiceUnavailable, retryAfter: time.Now().Add(20 * time.Second).UTC().Format(http.TimeFormat)},
-				{statusCode: http.StatusOK},
-			}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			start := time.Now()
-			_, err = client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, 20*time.Second, time.Since(start))
-		})
-	})
-
-	t.Run("uses the backoff when the Retry-After value cannot be read", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{
-				{statusCode: http.StatusServiceUnavailable, retryAfter: "later"},
-				{statusCode: http.StatusOK},
-			}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			start := time.Now()
-			_, err = client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, time.Second, time.Since(start))
-		})
-	})
-
 	t.Run("does not send the request again when the request deadline ends before the next attempt", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{
@@ -455,7 +354,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusOK},
 			}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -467,7 +366,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			defer cancel()
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
@@ -492,7 +390,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -504,7 +402,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
@@ -518,44 +415,13 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		})
 	})
 
-	t.Run("does not send the request again when the Retry-After time is more than the maximum backoff", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusTooManyRequests, retryAfter: "3600"}}}
-			logger := &recordingLogger{}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  logger,
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			response, err := client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, http.StatusTooManyRequests, response.StatusCode)
-			assert.Len(t, upstream.requests, 1)
-			assert.Equal(t, []string{
-				"attempt failed, no retry method=GET host=upstream.example attempt=1 reason=the upstream retry time 1h0m0s is more than the maximum backoff failure=status 429",
-			}, logger.infos)
-		})
-	})
-
 	t.Run("makes the backoff shorter by the jitter fraction times a random number", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{
 				{statusCode: http.StatusServiceUnavailable},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -569,7 +435,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Metrics:            &recordingMetrics{},
 				RandomJitterFactor: func() float64 { return 0.4 },
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -587,7 +452,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -599,7 +464,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -618,7 +482,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable, body: "service unavailable", contentLength: 19},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -631,7 +495,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -649,7 +512,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable, body: strings.Repeat("x", 100), contentLength: 100},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -662,7 +525,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -680,7 +542,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable, body: strings.Repeat("x", 100)},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -693,7 +555,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -711,7 +572,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusServiceUnavailable, body: "service unavailable"},
 				{statusCode: http.StatusOK},
 			}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -724,7 +585,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -739,7 +599,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("keeps the attempt context active until the caller closes the body", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -751,7 +611,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -772,7 +631,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("cancels each attempt that is longer than the attempt timeout", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: blockingTransport{},
 				Settings: Settings{
@@ -784,7 +643,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -803,7 +661,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("stops and returns the context error when the request context ends during the backoff", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -815,7 +673,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			time.AfterFunc(500*time.Millisecond, cancel)
@@ -836,7 +693,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			logger := &recordingLogger{}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: blockingTransport{},
 				Settings: Settings{
@@ -848,7 +705,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
@@ -864,125 +720,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		})
 	})
 
-	t.Run("stops at once and returns an error when the request body cannot be got again for the next attempt", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 5,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodPut, "http://upstream.example/orders/1", strings.NewReader("order"))
-			require.NoError(t, err)
-			request.GetBody = func() (io.ReadCloser, error) {
-				return nil, errors.New("body is no longer available")
-			}
-
-			start := time.Now()
-			_, err = client.Do(request)
-
-			assert.ErrorContains(t, err, "get the request body again for attempt 2: body is no longer available")
-			assert.Len(t, upstream.requests, 1)
-			assert.Equal(t, time.Second, time.Since(start))
-		})
-	})
-
-	t.Run("does not send a POST request again", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			logger := &recordingLogger{}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  logger,
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodPost, "http://upstream.example/orders", strings.NewReader("order"))
-			require.NoError(t, err)
-
-			response, err := client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, http.StatusServiceUnavailable, response.StatusCode)
-			assert.Len(t, upstream.requests, 1)
-			assert.Equal(t, []string{
-				"attempt failed, no retry method=POST host=upstream.example attempt=1 reason=the request cannot be sent again failure=status 503",
-			}, logger.infos)
-		})
-	})
-
-	t.Run("sends a PUT request again with the same body", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{
-				{statusCode: http.StatusServiceUnavailable},
-				{statusCode: http.StatusOK},
-			}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodPut, "http://upstream.example/orders/1", strings.NewReader("order"))
-			require.NoError(t, err)
-
-			response, err := client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, http.StatusOK, response.StatusCode)
-			assert.Equal(t, []string{"order", "order"}, upstream.sentBodies)
-		})
-	})
-
-	t.Run("does not send a request again when its body cannot be read again", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodPut, "http://upstream.example/orders/1", io.NopCloser(strings.NewReader("order")))
-			require.NoError(t, err)
-
-			response, err := client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, http.StatusServiceUnavailable, response.StatusCode)
-			assert.Len(t, upstream.requests, 1)
-		})
-	})
-
 	t.Run("records each attempt with its status and duration", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{
@@ -991,7 +728,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusOK},
 			}}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1003,7 +740,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -1025,7 +761,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusOK},
 			}}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1037,7 +773,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -1052,7 +787,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusNotFound}}}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1064,7 +799,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -1079,7 +813,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1091,7 +825,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -1106,7 +839,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{err: errors.New("connection refused")}}}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1118,7 +851,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -1133,7 +865,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
 			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1145,7 +877,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: metrics,
 			})
-			require.NoError(t, err)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			time.AfterFunc(500*time.Millisecond, cancel)
@@ -1162,7 +893,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("returns the context error with the number of attempts when the request context ends during a later backoff", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1174,7 +905,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			time.AfterFunc(2*time.Second, cancel)
@@ -1191,7 +921,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	t.Run("returns a response that is retryable with no error when the request context ends after the response", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name: "orders-api",
 				Settings: Settings{
 					MaximumAttempts: 3,
@@ -1206,7 +936,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  &recordingLogger{},
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
 
@@ -1224,7 +953,7 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				{statusCode: http.StatusOK},
 			}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1236,7 +965,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query?apikey=secret-key", nil)
 			require.NoError(t, err)
 
@@ -1251,209 +979,6 @@ func TestRetryTransport_RoundTrip(t *testing.T) {
 	})
 }
 
-func TestRetryTransport_RoundTrip_WaitBeforeAttempt(t *testing.T) {
-	t.Run("calls the wait once before each attempt", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			waits := 0
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-				WaitBeforeAttempt: func(context.Context) error {
-					waits++
-					return nil
-				},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			_, err = client.Do(request)
-
-			require.NoError(t, err)
-			assert.Len(t, upstream.requests, 3)
-			assert.Equal(t, 3, waits)
-		})
-	})
-
-	t.Run("starts the attempt timeout after the wait", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := transportFunc(func(request *http.Request) (*http.Response, error) {
-				select {
-				case <-request.Context().Done():
-					return nil, request.Context().Err()
-				case <-time.After(2 * time.Second):
-					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: request}, nil
-				}
-			})
-			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 1,
-					AttemptTimeout:  3 * time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: metrics,
-				WaitBeforeAttempt: func(context.Context) error {
-					time.Sleep(5 * time.Second)
-					return nil
-				},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			response, err := client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, http.StatusOK, response.StatusCode)
-			assert.Equal(t, []recordedRequest{{outcome: "completed", attempts: 1, duration: 7 * time.Second}}, metrics.requests)
-		})
-	})
-
-	t.Run("sends no request, returns the error and records a failed request when the wait fails", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
-			waitErr := errors.New("rate: Wait(n=1) would exceed context deadline")
-			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:            &recordingLogger{},
-				Metrics:           metrics,
-				WaitBeforeAttempt: func(context.Context) error { return waitErr },
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			_, err = client.Do(request)
-
-			assert.ErrorIs(t, err, waitErr)
-			assert.Empty(t, upstream.requests)
-			assert.Equal(t, []recordedRequest{{outcome: "failed", attempts: 0}}, metrics.requests)
-		})
-	})
-
-	t.Run("returns the wait error with the number of attempts when the wait before a retry fails", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusServiceUnavailable}}}
-			waitErr := errors.New("rate: Wait(n=1) would exceed context deadline")
-			waits := 0
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-				WaitBeforeAttempt: func(context.Context) error {
-					waits++
-					if waits == 3 {
-						return waitErr
-					}
-
-					return nil
-				},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			_, err = client.Do(request)
-
-			assert.ErrorIs(t, err, waitErr)
-			assert.EqualError(t, err, "Get \"http://upstream.example/query\": after 2 attempts: rate: Wait(n=1) would exceed context deadline")
-			assert.Len(t, upstream.requests, 2)
-		})
-	})
-
-	t.Run("records a canceled request when the wait fails because the request context ended", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
-			metrics := &recordingMetrics{}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: metrics,
-				WaitBeforeAttempt: func(ctx context.Context) error {
-					<-ctx.Done()
-					return ctx.Err()
-				},
-			})
-			require.NoError(t, err)
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			time.AfterFunc(500*time.Millisecond, cancel)
-			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			_, err = client.Do(request)
-
-			assert.ErrorIs(t, err, context.Canceled)
-			assert.Empty(t, upstream.requests)
-			assert.Equal(t, []recordedRequest{{outcome: "canceled", attempts: 0, duration: 500 * time.Millisecond}}, metrics.requests)
-		})
-	})
-
-	t.Run("sends with no wait when the wait is nil", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			upstream := &scriptedTransport{responses: []scriptedResponse{{statusCode: http.StatusOK}}}
-			client, err := NewClient(Config{
-				Name:      "orders-api",
-				Transport: upstream,
-				Settings: Settings{
-					MaximumAttempts: 3,
-					AttemptTimeout:  time.Second,
-					InitialBackoff:  time.Second,
-					MaximumBackoff:  time.Minute,
-				},
-				Logger:  &recordingLogger{},
-				Metrics: &recordingMetrics{},
-			})
-			require.NoError(t, err)
-			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query", nil)
-			require.NoError(t, err)
-
-			start := time.Now()
-			response, err := client.Do(request)
-
-			require.NoError(t, err)
-			assert.Equal(t, http.StatusOK, response.StatusCode)
-			assert.Equal(t, time.Duration(0), time.Since(start))
-		})
-	})
-}
-
 func TestRetryTransport_RoundTrip_DebugLogs(t *testing.T) {
 	t.Run("logs each attempt when it is sent and its result, and the result of the request", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -1462,7 +987,7 @@ func TestRetryTransport_RoundTrip_DebugLogs(t *testing.T) {
 				{statusCode: http.StatusOK},
 			}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1474,7 +999,6 @@ func TestRetryTransport_RoundTrip_DebugLogs(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			request, err := http.NewRequest(http.MethodGet, "http://upstream.example/query?apikey=secret-key", nil)
 			require.NoError(t, err)
 
@@ -1499,7 +1023,7 @@ func TestRetryTransport_RoundTrip_DebugLogs(t *testing.T) {
 				{statusCode: http.StatusOK},
 			}}
 			logger := &recordingLogger{}
-			client, err := NewClient(Config{
+			client := NewClient(Config{
 				Name:      "orders-api",
 				Transport: upstream,
 				Settings: Settings{
@@ -1511,7 +1035,6 @@ func TestRetryTransport_RoundTrip_DebugLogs(t *testing.T) {
 				Logger:  logger,
 				Metrics: &recordingMetrics{},
 			})
-			require.NoError(t, err)
 			ctx := context.WithValue(context.Background(), traceKey{}, "trace-1")
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.example/query", nil)
 			require.NoError(t, err)
@@ -1544,51 +1067,5 @@ func TestExponentialBackoff(t *testing.T) {
 
 	t.Run("returns the maximum for a large attempt number with no overflow", func(t *testing.T) {
 		assert.Equal(t, 24*time.Hour, exponentialBackoff(time.Hour, 24*time.Hour, 1000))
-	})
-}
-
-func TestParseRetryAfter(t *testing.T) {
-	responseWithRetryAfter := func(value string) *http.Response {
-		response := &http.Response{Header: http.Header{}}
-		response.Header.Set("Retry-After", value)
-		return response
-	}
-
-	t.Run("returns 0 when there is no response", func(t *testing.T) {
-		assert.Zero(t, parseRetryAfter(nil))
-	})
-
-	t.Run("returns 0 when the response has no Retry-After header", func(t *testing.T) {
-		assert.Zero(t, parseRetryAfter(&http.Response{Header: http.Header{}}))
-	})
-
-	t.Run("returns the number of seconds when the value is a positive integer", func(t *testing.T) {
-		assert.Equal(t, 120*time.Second, parseRetryAfter(responseWithRetryAfter("120")))
-	})
-
-	t.Run("returns 0 when the number of seconds is 0 or less", func(t *testing.T) {
-		assert.Zero(t, parseRetryAfter(responseWithRetryAfter("0")))
-		assert.Zero(t, parseRetryAfter(responseWithRetryAfter("-5")))
-	})
-
-	t.Run("returns 0 when the value is not an integer or a date", func(t *testing.T) {
-		assert.Zero(t, parseRetryAfter(responseWithRetryAfter("1.5")))
-		assert.Zero(t, parseRetryAfter(responseWithRetryAfter("soon")))
-	})
-
-	t.Run("returns the time until the date when the date is in the future", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			date := time.Now().Add(90 * time.Second).UTC().Format(http.TimeFormat)
-
-			assert.Equal(t, 90*time.Second, parseRetryAfter(responseWithRetryAfter(date)))
-		})
-	})
-
-	t.Run("returns 0 when the date is in the past", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			date := time.Now().Add(-90 * time.Second).UTC().Format(http.TimeFormat)
-
-			assert.Zero(t, parseRetryAfter(responseWithRetryAfter(date)))
-		})
 	})
 }

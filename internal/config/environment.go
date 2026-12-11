@@ -11,7 +11,7 @@ import (
 
 func LoadFromEnvironment(target any) error {
 	value := reflect.ValueOf(target)
-	if value.Kind() != reflect.Ptr || value.Elem().Kind() != reflect.Struct {
+	if value.Kind() != reflect.Pointer || value.Elem().Kind() != reflect.Struct {
 		return errors.New("config must be a pointer to a struct")
 	}
 
@@ -49,14 +49,10 @@ func loadStruct(structValue reflect.Value, prefix string) []error {
 		}
 
 		envKey := prefix + name
-		isOptional := field.Tag.Get("optional") == "true"
 
 		envValue := valueFromEnvironment(envKey, field.Tag.Get("default"))
 		if envValue == "" {
-			if !isOptional {
-				problems = append(problems, fmt.Errorf("%s is not set in the environment", envKey))
-			}
-
+			problems = append(problems, fmt.Errorf("%s is not set in the environment", envKey))
 			continue
 		}
 
@@ -95,24 +91,6 @@ func setField(field reflect.Value, value string) error {
 			return err
 		}
 		field.SetInt(intVal)
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		uintVal, err := strconv.ParseUint(value, 10, field.Type().Bits())
-		if err != nil {
-			return err
-		}
-		field.SetUint(uintVal)
-	case reflect.Bool:
-		boolVal, err := strconv.ParseBool(value)
-		if err != nil {
-			return err
-		}
-		field.SetBool(boolVal)
-	case reflect.Float32, reflect.Float64:
-		floatVal, err := strconv.ParseFloat(value, field.Type().Bits())
-		if err != nil {
-			return err
-		}
-		field.SetFloat(floatVal)
 	default:
 		return fmt.Errorf("unsupported field type: %s", field.Kind())
 	}

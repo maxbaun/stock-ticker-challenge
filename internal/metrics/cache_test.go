@@ -28,11 +28,11 @@ func TestCache_Hit(t *testing.T) {
 		metrics.Cache().Hit("users")
 
 		expected := `
-			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, or miss.
+			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="hit"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -44,11 +44,11 @@ func TestCache_Miss(t *testing.T) {
 		metrics.Cache().Miss("users")
 
 		expected := `
-			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, or miss.
+			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="miss"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -80,7 +80,7 @@ func TestCache_LoadSucceeded(t *testing.T) {
 			cache_load_duration_seconds_sum{cache="users"} 1
 			cache_load_duration_seconds_count{cache="users"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
@@ -112,71 +112,23 @@ func TestCache_LoadFailed(t *testing.T) {
 			cache_load_duration_seconds_sum{cache="users"} 1
 			cache_load_duration_seconds_count{cache="users"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }
 
-func TestCache_EntryEvicted(t *testing.T) {
-	t.Run("counts an eviction for the cache", func(t *testing.T) {
+func TestCache_Stale(t *testing.T) {
+	t.Run("counts a stale read for the cache", func(t *testing.T) {
 		metrics := New(discardLogger{})
 
-		metrics.Cache().EntryEvicted("users")
+		metrics.Cache().Stale("users")
 
 		expected := `
-			# HELP cache_evictions_total Entries removed from a cache because it was full.
-			# TYPE cache_evictions_total counter
-			cache_evictions_total{cache="users"} 1
+			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.
+			# TYPE cache_requests_total counter
+			cache_requests_total{cache="users",result="stale"} 1
 		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
-		assert.NoError(t, err)
-	})
-}
-
-func TestCache_EntryCountChanged(t *testing.T) {
-	t.Run("sets the number of entries of the cache to the last count", func(t *testing.T) {
-		metrics := New(discardLogger{})
-		metrics.Cache().EntryCountChanged("users", 5)
-		metrics.Cache().EntryCountChanged("users", 3)
-
-		expected := `
-			# HELP cache_entries Keys in a cache.
-			# TYPE cache_entries gauge
-			cache_entries{cache="users"} 3
-		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
-		assert.NoError(t, err)
-	})
-}
-
-func TestCache_StoreReadFailed(t *testing.T) {
-	t.Run("counts a failed store read for the cache, with the reason", func(t *testing.T) {
-		metrics := New(discardLogger{})
-
-		metrics.Cache().StoreReadFailed("users", "timeout")
-
-		expected := `
-			# HELP cache_store_errors_total Failed reads and writes of a cache store, by operation: read or write, and by reason: timeout or error.
-			# TYPE cache_store_errors_total counter
-			cache_store_errors_total{cache="users",operation="read",reason="timeout"} 1
-		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
-		assert.NoError(t, err)
-	})
-}
-
-func TestCache_StoreWriteFailed(t *testing.T) {
-	t.Run("counts a failed store write for the cache, with the reason", func(t *testing.T) {
-		metrics := New(discardLogger{})
-
-		metrics.Cache().StoreWriteFailed("users", "error")
-
-		expected := `
-			# HELP cache_store_errors_total Failed reads and writes of a cache store, by operation: read or write, and by reason: timeout or error.
-			# TYPE cache_store_errors_total counter
-			cache_store_errors_total{cache="users",operation="write",reason="error"} 1
-		`
-		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds", "cache_evictions_total", "cache_entries", "cache_store_errors_total")
+		err := testutil.GatherAndCompare(metrics.registry, strings.NewReader(expected), "cache_requests_total", "cache_loads_total", "cache_load_duration_seconds")
 		assert.NoError(t, err)
 	})
 }

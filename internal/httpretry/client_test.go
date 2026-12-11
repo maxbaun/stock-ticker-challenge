@@ -11,91 +11,8 @@ import (
 )
 
 func TestNewClient(t *testing.T) {
-	t.Run("returns all the problems of an empty configuration", func(t *testing.T) {
-		client, err := NewClient(Config{})
-
-		assert.Nil(t, client)
-		assert.EqualError(t, err, "httpretry config: Name is empty\n"+
-			"MaximumAttempts must be 1 or more\n"+
-			"AttemptTimeout must be more than 0\n"+
-			"InitialBackoff must be more than 0\n"+
-			"Logger is nil\n"+
-			"Metrics is nil")
-	})
-
-	t.Run("returns an error when the maximum backoff is less than the initial backoff", func(t *testing.T) {
-		client, err := NewClient(Config{
-			Name: "orders-api",
-			Settings: Settings{
-				MaximumAttempts: 3,
-				AttemptTimeout:  time.Second,
-				InitialBackoff:  time.Minute,
-				MaximumBackoff:  time.Second,
-			},
-			Logger:  &recordingLogger{},
-			Metrics: &recordingMetrics{},
-		})
-
-		assert.Nil(t, client)
-		assert.EqualError(t, err, "httpretry config: MaximumBackoff must not be less than InitialBackoff")
-	})
-
-	t.Run("returns an error when the jitter is less than 0", func(t *testing.T) {
-		client, err := NewClient(Config{
-			Name: "orders-api",
-			Settings: Settings{
-				MaximumAttempts: 3,
-				AttemptTimeout:  time.Second,
-				InitialBackoff:  time.Second,
-				MaximumBackoff:  time.Minute,
-				Jitter:          -0.1,
-			},
-			Logger:  &recordingLogger{},
-			Metrics: &recordingMetrics{},
-		})
-
-		assert.Nil(t, client)
-		assert.EqualError(t, err, "httpretry config: Jitter must be from 0 up to but not including 1")
-	})
-
-	t.Run("returns an error when the maximum drained body size is less than 0", func(t *testing.T) {
-		client, err := NewClient(Config{
-			Name: "orders-api",
-			Settings: Settings{
-				MaximumAttempts:         3,
-				AttemptTimeout:          time.Second,
-				InitialBackoff:          time.Second,
-				MaximumBackoff:          time.Minute,
-				MaximumDrainedBodyBytes: -1,
-			},
-			Logger:  &recordingLogger{},
-			Metrics: &recordingMetrics{},
-		})
-
-		assert.Nil(t, client)
-		assert.EqualError(t, err, "httpretry config: MaximumDrainedBodyBytes must not be less than 0")
-	})
-
-	t.Run("returns an error when the jitter is 1", func(t *testing.T) {
-		client, err := NewClient(Config{
-			Name: "orders-api",
-			Settings: Settings{
-				MaximumAttempts: 3,
-				AttemptTimeout:  time.Second,
-				InitialBackoff:  time.Second,
-				MaximumBackoff:  time.Minute,
-				Jitter:          1,
-			},
-			Logger:  &recordingLogger{},
-			Metrics: &recordingMetrics{},
-		})
-
-		assert.Nil(t, client)
-		assert.EqualError(t, err, "httpretry config: Jitter must be from 0 up to but not including 1")
-	})
-
 	t.Run("uses the default transport, the default retry rule, and the default random jitter factor when they are not set", func(t *testing.T) {
-		client, err := NewClient(Config{
+		client := NewClient(Config{
 			Name: "orders-api",
 			Settings: Settings{
 				MaximumAttempts: 3,
@@ -106,7 +23,6 @@ func TestNewClient(t *testing.T) {
 			Logger:  &recordingLogger{},
 			Metrics: &recordingMetrics{},
 		})
-		require.NoError(t, err)
 
 		transport, ok := client.Transport.(*retryTransport)
 		require.True(t, ok)

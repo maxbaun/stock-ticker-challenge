@@ -47,10 +47,6 @@ func (writer serverErrorWriter) Write(line []byte) (int, error) {
 }
 
 func (server *Server) Run(ctx context.Context) error {
-	if err := server.validate(); err != nil {
-		return err
-	}
-
 	listener, err := net.Listen("tcp", server.Address)
 	if err != nil {
 		return fmt.Errorf("http server listen error: %w", err)
@@ -60,10 +56,6 @@ func (server *Server) Run(ctx context.Context) error {
 }
 
 func (server *Server) Serve(ctx context.Context, listener net.Listener) error {
-	if err := server.validate(); err != nil {
-		return errors.Join(err, listener.Close())
-	}
-
 	httpServer := &http.Server{
 		Handler:           http.MaxBytesHandler(server.handlerWithMiddleware(), server.MaximumBodyBytes),
 		ReadHeaderTimeout: server.ReadHeaderTimeout,
@@ -108,56 +100,4 @@ func (server *Server) handlerWithMiddleware() http.Handler {
 	}
 
 	return handler
-}
-
-func (server *Server) validate() error {
-	var problems []error
-
-	if server.Handler == nil {
-		problems = append(problems, errors.New("Handler is nil"))
-	}
-
-	if server.Logger == nil {
-		problems = append(problems, errors.New("Logger is nil"))
-	}
-
-	if server.PanicMetrics == nil {
-		problems = append(problems, errors.New("PanicMetrics is nil"))
-	}
-
-	for index, middleware := range server.Middleware {
-		if middleware == nil {
-			problems = append(problems, fmt.Errorf("Middleware item %d is nil", index))
-		}
-	}
-
-	if server.ShutdownTimeout < 0 {
-		problems = append(problems, errors.New("ShutdownTimeout must not be less than 0"))
-	}
-
-	if server.ReadHeaderTimeout <= 0 {
-		problems = append(problems, errors.New("ReadHeaderTimeout must be more than 0"))
-	}
-
-	if server.ReadTimeout < server.ReadHeaderTimeout {
-		problems = append(problems, errors.New("ReadTimeout must not be less than ReadHeaderTimeout"))
-	}
-
-	if server.WriteTimeout <= 0 {
-		problems = append(problems, errors.New("WriteTimeout must be more than 0"))
-	}
-
-	if server.IdleTimeout <= 0 {
-		problems = append(problems, errors.New("IdleTimeout must be more than 0"))
-	}
-
-	if server.MaximumBodyBytes <= 0 {
-		problems = append(problems, errors.New("MaximumBodyBytes must be more than 0"))
-	}
-
-	if len(problems) > 0 {
-		return fmt.Errorf("http server config: %w", errors.Join(problems...))
-	}
-
-	return nil
 }

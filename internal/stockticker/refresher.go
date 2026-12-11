@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	FIRST_LOAD_INITIAL_RETRY = 5 * time.Second
-	FIRST_LOAD_MAXIMUM_RETRY = 5 * time.Minute
+	firstLoadInitialRetry = 5 * time.Second
+	firstLoadMaximumRetry = 5 * time.Minute
 )
 
 type PriceRefresher interface {
@@ -38,20 +38,12 @@ type Refresher struct {
 	pricesLoaded bool
 }
 
-func NewRefresher(config RefresherConfig) (*Refresher, error) {
-	if config.Interval <= 0 {
-		return nil, errors.New("the refresh interval must be more than 0")
-	}
-
-	if config.Symbol == (Symbol{}) {
-		return nil, errors.New("the refresher has no symbol")
-	}
-
-	return &Refresher{config: config, lastPassEnd: time.Now()}, nil
+func NewRefresher(config RefresherConfig) *Refresher {
+	return &Refresher{config: config, lastPassEnd: time.Now()}
 }
 
 func (refresher *Refresher) Run(ctx context.Context) error {
-	firstLoadRetry := FIRST_LOAD_INITIAL_RETRY
+	firstLoadRetry := firstLoadInitialRetry
 
 	for {
 		refresher.refresh(ctx)
@@ -62,7 +54,7 @@ func (refresher *Refresher) Run(ctx context.Context) error {
 		wait := refresher.config.Interval
 		if refresher.PricesLoaded(ctx) != nil {
 			wait = min(firstLoadRetry, refresher.config.Interval)
-			firstLoadRetry = min(2*firstLoadRetry, FIRST_LOAD_MAXIMUM_RETRY)
+			firstLoadRetry = min(2*firstLoadRetry, firstLoadMaximumRetry)
 			refresher.config.Logger.WarnContext(ctx, "first refresh failed, retries", "retry_in", wait)
 		}
 

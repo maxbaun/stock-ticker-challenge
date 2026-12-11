@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const RATE_LIMIT_TEXT = "rate limit"
+const rateLimitText = "rate limit"
 
 type rateLimitTransport struct {
 	next http.RoundTripper
@@ -24,7 +24,7 @@ func (transport rateLimitTransport) RoundTrip(request *http.Request) (*http.Resp
 		return response, err
 	}
 
-	body, err := io.ReadAll(io.LimitReader(response.Body, MAXIMUM_RESPONSE_BYTES+1))
+	body, err := io.ReadAll(io.LimitReader(response.Body, maximumResponseBytes+1))
 	response.Body.Close()
 	if err != nil {
 		return nil, err
@@ -51,5 +51,5 @@ func isRateLimitBody(body []byte) bool {
 }
 
 func isRateLimit(decoded dailyTimeSeriesResponse) bool {
-	return decoded.Note != "" || strings.Contains(strings.ToLower(decoded.Information), RATE_LIMIT_TEXT)
+	return decoded.Note != "" || strings.Contains(strings.ToLower(decoded.Information), rateLimitText)
 }

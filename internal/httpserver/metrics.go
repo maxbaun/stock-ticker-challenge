@@ -6,8 +6,8 @@ import (
 )
 
 const (
-	REQUEST_METHOD_OTHER = "OTHER"
-	UNMACHED_ROUTE       = "unmatched"
+	requestMethodOther = "OTHER"
+	unmatchedRoute     = "unmatched"
 )
 
 type RequestMetrics interface {
@@ -35,7 +35,7 @@ func withMetrics(next http.Handler, metrics RequestMetrics) http.Handler {
 
 func routeOf(request *http.Request) string {
 	if request.Pattern == "" {
-		return UNMACHED_ROUTE
+		return unmatchedRoute
 	}
 
 	return request.Pattern
@@ -46,6 +46,6 @@ func sanitizeRequestMethodForMetrics(method string) string {
 	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodConnect, http.MethodOptions, http.MethodTrace:
 		return method
 	default:
-		return REQUEST_METHOD_OTHER
+		return requestMethodOther
 	}
 }
