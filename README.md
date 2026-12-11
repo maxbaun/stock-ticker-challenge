@@ -41,28 +41,26 @@ curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `SYMBOL` | yes | | Stock symbol, for example `MSFT`. |
-| `NDAYS` | yes | | Number of trading days to return, from 1 to 100. |
-| `ALPHA_VANTAGE_API_KEY` | yes | | Alpha Vantage API key. |
-| `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn`, or `error`. |
-| `LOG_FORMAT` | no | `text` | `text` or `json`. The ConfigMap sets `json`. |
-| `API_PORT` | no | `5000` | Port of the API. |
-| `HEALTH_PORT` | no | `5001` | Port of the probes. |
-| `METRICS_PORT` | no | `5002` | Port of the metrics. |
-| `ALPHA_VANTAGE_URL` | no | `https://www.alphavantage.co` | Alpha Vantage URL. Change it only for a test server. |
-| `PRICE_REFRESH_INTERVAL` | no | `2h` | Time between background refreshes of the prices. The cache keeps the prices for 2 intervals. |
-| `SHUTDOWN_DELAY` | no | `5s` | How long the service keeps serving after a shutdown signal, so Kubernetes can stop sending it traffic first. |
-
-The service does not start when a required variable is missing. The error names each missing variable.
+| `SYMBOL` | yes | | Stock symbol |
+| `NDAYS` | yes | | Number of trading days to return, from 1 to 100 |
+| `ALPHA_VANTAGE_API_KEY` | yes | | Alpha Vantage API key |
+| `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn`, or `error` |
+| `LOG_FORMAT` | no | `text` | `text` or `json` |
+| `API_PORT` | no | `5000` | API port |
+| `HEALTH_PORT` | no | `5001` | Health port |
+| `METRICS_PORT` | no | `5002` | Metrics port |
+| `ALPHA_VANTAGE_URL` | no | `https://www.alphavantage.co` | Alpha Vantage URL |
+| `PRICE_REFRESH_INTERVAL` | no | `2h` | Time between background refreshes of the prices |
+| `SHUTDOWN_DELAY` | no | `5s` | How long the service keeps serving after a shutdown signal |
 
 ## API
 
 | Port | Path | Description |
 |---|---|---|
-| `5000` | `GET /stock-ticker` | Closing prices and their average. |
-| `5000` | `GET /` | Name of the service. |
-| `5001` | `GET /livez`, `GET /readyz` | Liveness and readiness probes. |
-| `5002` | `GET /` | Prometheus metrics. |
+| `5000` | `GET /stock-ticker` | Closing prices and their average |
+| `5000` | `GET /` | Name of the service |
+| `5001` | `GET /livez`, `GET /readyz` | Liveness and readiness probes |
+| `5002` | `GET /` | Prometheus metrics |
 
 ### GET /stock-ticker
 
@@ -81,9 +79,9 @@ The service does not start when a required variable is missing. The error names 
 
 | Status | Condition |
 |---|---|
-| `200` | The prices are available. The response is cached for 60s. |
-| `404` | Alpha Vantage does not know the symbol. |
-| `503` | Alpha Vantage failed, timed out, or rejected the request. |
+| `200` | The prices are available. |
+| `404` | Alpha Vantage does not know the symbol |
+| `503` | Alpha Vantage failed |
 
 ## How it works
 
@@ -104,25 +102,25 @@ Prometheus reads the metrics on port `5002`. The main metrics:
 
 | Metric | Description |
 |---|---|
-| `http_server_requests_total` | API requests by route and status. |
-| `http_server_request_duration_seconds` | API request time. |
-| `upstream_request_attempts_total` | Calls to Alpha Vantage by status. |
-| `upstream_responses_total` | Alpha Vantage results: `succeeded`, `rejected`, `symbol_not_found`, or `not_valid`. |
-| `price_refreshes_total` | Background refreshes: `succeeded` or `failed`. |
-| `price_refresh_last_pass_timestamp_seconds` | Time of the last refresh. |
-| `stock_price_age_seconds` | Age of the newest close that the API returned. |
-| `cache_requests_total` | Cache reads: `hit` or `miss`. |
-| `health_check_healthy` | Result of each health check: `1` or `0`. |
+| `http_server_requests_total` | API requests by route and status |
+| `http_server_request_duration_seconds` | API request time |
+| `upstream_request_attempts_total` | Calls to Alpha Vantage by status |
+| `upstream_responses_total` | Alpha Vantage results: `succeeded`, `rejected`, `symbol_not_found`, or `not_valid` |
+| `price_refreshes_total` | Background refreshes: `succeeded` or `failed` |
+| `price_refresh_last_pass_timestamp_seconds` | Time of the last refresh |
+| `stock_price_age_seconds` | Age of the newest close that the API returned |
+| `cache_requests_total` | Cache reads: `hit` or `miss` |
+| `health_check_healthy` | Result of each health check: `1` or `0` |
 
 Recommended alerts:
 
 | Alert | Condition |
 |---|---|
-| Server errors | `sum(rate(http_server_requests_total{status=~"5.."}[5m])) / sum(rate(http_server_requests_total[5m])) > 0.05` for 10m |
-| Slow API | `histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 2` for 10m |
-| Health check fails | `health_check_healthy == 0` for 5m |
-| Alpha Vantage rejects calls | `sum(rate(upstream_responses_total{result="rejected"}[5m])) > 0` for 5m. The daily quota is used, or the key is not valid. |
-| Daily quota almost used | `sum(increase(upstream_request_attempts_total[24h])) > 20`. The free key allows 25 calls each day. |
-| Refresh stopped | `price_refresh_last_pass_timestamp_seconds > 0 and time() - price_refresh_last_pass_timestamp_seconds > 14400` for 5m. This is 2 refresh intervals. The value is 0 until the first refresh ends. |
-| Prices are old | `max(stock_price_age_seconds) > 432000` for 1h. A weekend and a holiday make 4 days at most. |
+| Server errors | `sum(rate(http_server_requests_total{status=~"5.."}[5m])) / sum(rate(http_server_requests_total[5m])) > 0.05` |
+| Slow API | `histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 2` |
+| Health check fails | `health_check_healthy == 0` |
+| Alpha Vantage rejects calls | `sum(rate(upstream_responses_total{result="rejected"}[5m])) > 0` |
+| Daily quota almost used | `sum(increase(upstream_request_attempts_total[24h])) > 20` |
+| Refresh stopped | `price_refresh_last_pass_timestamp_seconds > 0 and time() - price_refresh_last_pass_timestamp_seconds > 14400` |
+| Prices are old | `max(stock_price_age_seconds) > 432000` |
 | Handler panic | `increase(http_server_panics_total[5m]) > 0` |
