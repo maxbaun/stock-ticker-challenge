@@ -2,7 +2,7 @@
 
 ## No prices: Alpha Vantage fails and the cache is empty
 
-This is a state where the service cannot answer.\
+This is a state where the service cannot answer.
 
 ### Signs
 
