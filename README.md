@@ -126,4 +126,4 @@ Prometheus reads the metrics on port `5002`. The main metrics:
 | Prices are old | `max(stock_price_age_seconds) > 432000` |
 | Handler panic | `increase(http_server_panics_total[5m]) > 0` |
 
-[RUNBOOK.md](RUNBOOK.md) covers what to do to diagnose an alert.
+[RUNBOOK.md](RUNBOOK.md) covers how to diagnose an alert.
