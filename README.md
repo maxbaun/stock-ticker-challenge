@@ -43,9 +43,9 @@ curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `SYMBOL` | yes | | Stock symbol |
-| `NDAYS` | yes | | Number of trading days to return, from 1 to 100 |
 | `ALPHA_VANTAGE_API_KEY` | yes | | Alpha Vantage API key |
+| `SYMBOL` | no | `MSFT` | Stock symbol |
+| `NDAYS` | no | `7` | Number of trading days to return, from 1 to 100 |
 | `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn`, or `error` |
 | `LOG_FORMAT` | no | `text` | `text` or `json` |
 | `API_PORT` | no | `5000` | API port |

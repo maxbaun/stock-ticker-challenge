@@ -44,9 +44,9 @@ type Config struct {
 	ShutdownDelay time.Duration `default:"5s" env:"SHUTDOWN_DELAY"`
 
 	AlphaVantage         alphavantage.Settings `envPrefix:"ALPHA_VANTAGE_"`
-	NumberOfDays         int                   `env:"NDAYS"`
+	NumberOfDays         int                   `default:"7" env:"NDAYS"`
 	PriceRefreshInterval time.Duration         `default:"2h" env:"PRICE_REFRESH_INTERVAL"`
-	Symbol               string                `env:"SYMBOL"`
+	Symbol               string                `default:"MSFT" env:"SYMBOL"`
 
 	Log logging.Settings `envPrefix:"LOG_"`
 }

@@ -99,16 +99,14 @@ func TestRun(t *testing.T) {
 		assert.EqualError(t, err, "config: NDAYS: the number of days is not valid: it must be from 1 to 100, but it is 101")
 	})
 
-	t.Run("returns an error that names each required setting that is not set", func(t *testing.T) {
+	t.Run("returns an error when the API key is not set", func(t *testing.T) {
 		t.Setenv("ALPHA_VANTAGE_API_KEY", "")
 		t.Setenv("SYMBOL", "")
 		t.Setenv("NDAYS", "")
 
 		err := run(context.Background())
 
-		assert.EqualError(t, err, "load config: ALPHA_VANTAGE_API_KEY is not set in the environment\n"+
-			"NDAYS is not set in the environment\n"+
-			"SYMBOL is not set in the environment")
+		assert.EqualError(t, err, "load config: ALPHA_VANTAGE_API_KEY is not set in the environment")
 	})
 }
 
@@ -134,6 +132,19 @@ func TestConfig(t *testing.T) {
 
 			Log: logging.Settings{Format: "text", Level: "info"},
 		}, cfg)
+	})
+
+	t.Run("uses MSFT and 7 days when SYMBOL and NDAYS are not set", func(t *testing.T) {
+		t.Setenv("ALPHA_VANTAGE_API_KEY", "test-key")
+		t.Setenv("SYMBOL", "")
+		t.Setenv("NDAYS", "")
+		var cfg Config
+
+		err := config.LoadFromEnvironment(&cfg)
+
+		require.NoError(t, err)
+		assert.Equal(t, "MSFT", cfg.Symbol)
+		assert.Equal(t, 7, cfg.NumberOfDays)
 	})
 
 	t.Run("loads each optional setting from its variable", func(t *testing.T) {
