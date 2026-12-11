@@ -97,6 +97,8 @@ flowchart TB
 
 ## Observability
 
+### Metrics
+
 Prometheus reads the metrics on port `5002`. The main metrics:
 
 | Metric | Description |
@@ -111,7 +113,7 @@ Prometheus reads the metrics on port `5002`. The main metrics:
 | `cache_requests_total` | Cache reads: `hit`, `stale` or `miss` |
 | `health_check_healthy` | Result of each health check: `1` or `0` |
 
-Recommended alerts:
+### Alerts
 
 | Alert | Condition |
 |---|---|
@@ -123,3 +125,5 @@ Recommended alerts:
 | Refresh stopped | `price_refresh_last_pass_timestamp_seconds > 0 and time() - price_refresh_last_pass_timestamp_seconds > 14400` |
 | Prices are old | `max(stock_price_age_seconds) > 432000` |
 | Handler panic | `increase(http_server_panics_total[5m]) > 0` |
+
+[RUNBOOK.md](RUNBOOK.md) covers what to do to diagnose an alert.
