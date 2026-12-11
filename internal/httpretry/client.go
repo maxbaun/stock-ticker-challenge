@@ -2,8 +2,6 @@ package httpretry
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"time"
@@ -40,15 +38,10 @@ type Config struct {
 	RandomJitterFactor func() float64
 	Retryable          func(response *http.Response, err error) bool
 	Settings
-	Transport         http.RoundTripper
-	WaitBeforeAttempt func(ctx context.Context) error
+	Transport http.RoundTripper
 }
 
-func NewClient(config Config) (*http.Client, error) {
-	if err := config.validate(); err != nil {
-		return nil, err
-	}
-
+func NewClient(config Config) *http.Client {
 	if config.Transport == nil {
 		config.Transport = http.DefaultTransport
 	}
@@ -61,7 +54,7 @@ func NewClient(config Config) (*http.Client, error) {
 		config.RandomJitterFactor = DefaultRandomJitterFactor
 	}
 
-	return &http.Client{Transport: &retryTransport{config: config}}, nil
+	return &http.Client{Transport: &retryTransport{config: config}}
 }
 
 func (settings Settings) WorstCaseDuration() time.Duration {
@@ -93,50 +86,4 @@ func DefaultRetryable(response *http.Response, err error) bool {
 
 func DefaultRandomJitterFactor() float64 {
 	return rand.Float64()
-}
-
-func (config Config) validate() error {
-	var problems []error
-
-	if config.Name == "" {
-		problems = append(problems, errors.New("Name is empty"))
-	}
-
-	if config.MaximumAttempts < 1 {
-		problems = append(problems, errors.New("MaximumAttempts must be 1 or more"))
-	}
-
-	if config.AttemptTimeout <= 0 {
-		problems = append(problems, errors.New("AttemptTimeout must be more than 0"))
-	}
-
-	if config.InitialBackoff <= 0 {
-		problems = append(problems, errors.New("InitialBackoff must be more than 0"))
-	}
-
-	if config.MaximumBackoff < config.InitialBackoff {
-		problems = append(problems, errors.New("MaximumBackoff must not be less than InitialBackoff"))
-	}
-
-	if config.Jitter < 0 || config.Jitter >= 1 {
-		problems = append(problems, errors.New("Jitter must be from 0 up to but not including 1"))
-	}
-
-	if config.MaximumDrainedBodyBytes < 0 {
-		problems = append(problems, errors.New("MaximumDrainedBodyBytes must not be less than 0"))
-	}
-
-	if config.Logger == nil {
-		problems = append(problems, errors.New("Logger is nil"))
-	}
-
-	if config.Metrics == nil {
-		problems = append(problems, errors.New("Metrics is nil"))
-	}
-
-	if len(problems) > 0 {
-		return fmt.Errorf("httpretry config: %w", errors.Join(problems...))
-	}
-
-	return nil
 }

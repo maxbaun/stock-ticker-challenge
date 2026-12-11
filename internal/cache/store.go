@@ -1,11 +1,17 @@
 package cache
 
 import (
-	"context"
 	"time"
+
+	"stock-ticker-challenge/internal/stockticker"
 )
 
-type Store[V any] interface {
-	Get(ctx context.Context, key string) (value V, found bool, err error)
-	Set(ctx context.Context, key string, value V, timeToLive time.Duration) error
+type Entry struct {
+	DailyCloses []stockticker.DailyClose
+	StoredAt    time.Time
+}
+
+type Store interface {
+	Get(symbol stockticker.Symbol) (Entry, bool)
+	Set(symbol stockticker.Symbol, entry Entry)
 }

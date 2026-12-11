@@ -10,149 +10,97 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"stock-ticker-challenge/internal/cache/memorystore"
+	"stock-ticker-challenge/internal/stockticker"
 )
 
 type requestIDKey struct{}
 
 type loadResult struct {
-	value string
-	err   error
+	closes []stockticker.DailyClose
+	err    error
 }
 
-type scriptedLoader struct {
+type scriptedReader struct {
 	mutex   sync.Mutex
-	results map[string][]loadResult
-	loads   map[string]int
+	results []loadResult
+	loads   int
 }
 
-func (loader *scriptedLoader) load(_ context.Context, key string) (string, error) {
-	loader.mutex.Lock()
-	defer loader.mutex.Unlock()
+func (reader *scriptedReader) DailyCloses(context.Context, stockticker.Symbol) ([]stockticker.DailyClose, error) {
+	reader.mutex.Lock()
+	defer reader.mutex.Unlock()
 
-	if loader.loads == nil {
-		loader.loads = make(map[string]int)
-	}
+	result := reader.results[min(reader.loads, len(reader.results)-1)]
+	reader.loads++
 
-	results := loader.results[key]
-	result := results[min(loader.loads[key], len(results)-1)]
-	loader.loads[key]++
-
-	return result.value, result.err
+	return result.closes, result.err
 }
 
-func (loader *scriptedLoader) loadCount(key string) int {
-	loader.mutex.Lock()
-	defer loader.mutex.Unlock()
+func (reader *scriptedReader) loadCount() int {
+	reader.mutex.Lock()
+	defer reader.mutex.Unlock()
 
-	return loader.loads[key]
+	return reader.loads
 }
 
-type gatedLoader struct {
+type gatedReader struct {
 	release chan struct{}
 	result  loadResult
 	mutex   sync.Mutex
 	loads   int
 }
 
-func (loader *gatedLoader) load(context.Context, string) (string, error) {
-	loader.mutex.Lock()
-	loader.loads++
-	loader.mutex.Unlock()
+func (reader *gatedReader) DailyCloses(context.Context, stockticker.Symbol) ([]stockticker.DailyClose, error) {
+	reader.mutex.Lock()
+	reader.loads++
+	reader.mutex.Unlock()
 
-	<-loader.release
+	<-reader.release
 
-	return loader.result.value, loader.result.err
+	return reader.result.closes, reader.result.err
 }
 
-func (loader *gatedLoader) loadCount() int {
-	loader.mutex.Lock()
-	defer loader.mutex.Unlock()
+func (reader *gatedReader) loadCount() int {
+	reader.mutex.Lock()
+	defer reader.mutex.Unlock()
 
-	return loader.loads
+	return reader.loads
 }
 
-func newTestMemoryStore(t *testing.T) *memorystore.Store[string] {
-	t.Helper()
+type readerFunc func(ctx context.Context, symbol stockticker.Symbol) ([]stockticker.DailyClose, error)
 
-	store, err := memorystore.New[string](memorystore.Config{
-		Name:     "users",
-		Settings: memorystore.Settings{MaximumEntries: 10},
-		Logger:   &recordingLogger{},
-		Metrics:  discardStoreMetrics{},
-	})
-	require.NoError(t, err)
-
-	return store
+func (function readerFunc) DailyCloses(ctx context.Context, symbol stockticker.Symbol) ([]stockticker.DailyClose, error) {
+	return function(ctx, symbol)
 }
 
-type discardStoreMetrics struct{}
-
-func (discardStoreMetrics) EntryEvicted(string) {}
-
-func (discardStoreMetrics) EntryCountChanged(string, int) {}
-
-type failingStore struct {
-	readErr  error
-	writeErr error
+type mapStore struct {
+	mutex   sync.Mutex
+	entries map[stockticker.Symbol]Entry
 }
 
-func (store *failingStore) Get(context.Context, string) (string, bool, error) {
-	return "", false, store.readErr
+func newMapStore() *mapStore {
+	return &mapStore{entries: make(map[stockticker.Symbol]Entry)}
 }
 
-func (store *failingStore) Set(context.Context, string, string, time.Duration) error {
-	return store.writeErr
-}
-
-type recordingStore struct {
-	Store[string]
-	mutex sync.Mutex
-	reads int
-}
-
-func (store *recordingStore) Get(ctx context.Context, key string) (string, bool, error) {
-	store.mutex.Lock()
-	store.reads++
-	store.mutex.Unlock()
-
-	return store.Store.Get(ctx, key)
-}
-
-func (store *recordingStore) readCount() int {
+func (store *mapStore) Get(symbol stockticker.Symbol) (Entry, bool) {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 
-	return store.reads
+	entry, found := store.entries[symbol]
+
+	return entry, found
 }
 
-type blockingStore struct {
-	blockReads  bool
-	blockWrites bool
-}
+func (store *mapStore) Set(symbol stockticker.Symbol, entry Entry) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
 
-func (store *blockingStore) Get(ctx context.Context, _ string) (string, bool, error) {
-	if store.blockReads {
-		<-ctx.Done()
-		return "", false, ctx.Err()
-	}
-
-	return "", false, nil
-}
-
-func (store *blockingStore) Set(ctx context.Context, _ string, _ string, _ time.Duration) error {
-	if store.blockWrites {
-		<-ctx.Done()
-		return ctx.Err()
-	}
-
-	return nil
+	store.entries[symbol] = entry
 }
 
 type recordingLogger struct {
 	mutex    sync.Mutex
 	debugs   []string
-	errors   []string
 	contexts []context.Context
 }
 
@@ -164,26 +112,11 @@ func (logger *recordingLogger) DebugContext(ctx context.Context, msg string, arg
 	logger.contexts = append(logger.contexts, ctx)
 }
 
-func (logger *recordingLogger) ErrorContext(ctx context.Context, msg string, args ...any) {
-	logger.mutex.Lock()
-	defer logger.mutex.Unlock()
-
-	logger.errors = append(logger.errors, formatLine(msg, args))
-	logger.contexts = append(logger.contexts, ctx)
-}
-
 func (logger *recordingLogger) debugMessages() []string {
 	logger.mutex.Lock()
 	defer logger.mutex.Unlock()
 
 	return append([]string(nil), logger.debugs...)
-}
-
-func (logger *recordingLogger) errorMessages() []string {
-	logger.mutex.Lock()
-	defer logger.mutex.Unlock()
-
-	return append([]string(nil), logger.errors...)
 }
 
 func (logger *recordingLogger) recordedContexts() []context.Context {
@@ -196,10 +129,11 @@ func (logger *recordingLogger) recordedContexts() []context.Context {
 type recordingMetrics struct {
 	mutex          sync.Mutex
 	hits           int
+	stales         int
 	misses         int
+	skips          int
 	succeededLoads []time.Duration
 	failedLoads    []time.Duration
-	storeFailures  []string
 }
 
 func (metrics *recordingMetrics) Hit(string) {
@@ -209,11 +143,25 @@ func (metrics *recordingMetrics) Hit(string) {
 	metrics.hits++
 }
 
+func (metrics *recordingMetrics) Stale(string) {
+	metrics.mutex.Lock()
+	defer metrics.mutex.Unlock()
+
+	metrics.stales++
+}
+
 func (metrics *recordingMetrics) Miss(string) {
 	metrics.mutex.Lock()
 	defer metrics.mutex.Unlock()
 
 	metrics.misses++
+}
+
+func (metrics *recordingMetrics) RefreshSkipped(string) {
+	metrics.mutex.Lock()
+	defer metrics.mutex.Unlock()
+
+	metrics.skips++
 }
 
 func (metrics *recordingMetrics) LoadSucceeded(_ string, duration time.Duration) {
@@ -230,39 +178,11 @@ func (metrics *recordingMetrics) LoadFailed(_ string, duration time.Duration) {
 	metrics.failedLoads = append(metrics.failedLoads, duration)
 }
 
-func (metrics *recordingMetrics) hitCount() int {
+func (metrics *recordingMetrics) counts() (hits int, stales int, misses int, skips int) {
 	metrics.mutex.Lock()
 	defer metrics.mutex.Unlock()
 
-	return metrics.hits
-}
-
-func (metrics *recordingMetrics) missCount() int {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
-
-	return metrics.misses
-}
-
-func (metrics *recordingMetrics) StoreReadFailed(_ string, reason string) {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
-
-	metrics.storeFailures = append(metrics.storeFailures, "read "+reason)
-}
-
-func (metrics *recordingMetrics) StoreWriteFailed(_ string, reason string) {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
-
-	metrics.storeFailures = append(metrics.storeFailures, "write "+reason)
-}
-
-func (metrics *recordingMetrics) recordedStoreFailures() []string {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
-
-	return append([]string(nil), metrics.storeFailures...)
+	return metrics.hits, metrics.stales, metrics.misses, metrics.skips
 }
 
 func (metrics *recordingMetrics) loadDurations() (succeeded []time.Duration, failed []time.Duration) {
@@ -280,4 +200,36 @@ func formatLine(msg string, args []any) string {
 	}
 
 	return line.String()
+}
+
+func testSymbol(t *testing.T) stockticker.Symbol {
+	t.Helper()
+
+	symbol, err := stockticker.ParseSymbol("MSFT")
+	require.NoError(t, err)
+
+	return symbol
+}
+
+func testCloses(price float64) []stockticker.DailyClose {
+	return []stockticker.DailyClose{{Date: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), ClosingPrice: price}}
+}
+
+var testSettings = Settings{
+	LoadTimeout:     time.Second,
+	RefreshInterval: time.Hour,
+	TimeToLive:      2 * time.Hour,
+}
+
+func newTestCache(reader stockticker.PriceReader) (*ReadThrough, *recordingLogger, *recordingMetrics) {
+	logger := &recordingLogger{}
+	metrics := &recordingMetrics{}
+	cache := NewReadThrough(Config{
+		Logger:   logger,
+		Metrics:  metrics,
+		Name:     "daily-closes",
+		Settings: testSettings,
+	}, newMapStore(), reader)
+
+	return cache, logger, metrics
 }

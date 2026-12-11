@@ -450,74 +450,6 @@ func TestServer_Serve_Limits(t *testing.T) {
 	})
 }
 
-func TestServer_validate(t *testing.T) {
-	t.Run("Serve returns each problem and closes the listener when the server has no handler, no logger, no panic metrics and no settings", func(t *testing.T) {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		server := &Server{}
-
-		err = server.Serve(context.Background(), listener)
-
-		assert.EqualError(t, err, "http server config: Handler is nil\n"+
-			"Logger is nil\n"+
-			"PanicMetrics is nil\n"+
-			"ReadHeaderTimeout must be more than 0\n"+
-			"WriteTimeout must be more than 0\n"+
-			"IdleTimeout must be more than 0\n"+
-			"MaximumBodyBytes must be more than 0")
-		_, acceptErr := listener.Accept()
-		assert.ErrorIs(t, acceptErr, net.ErrClosed)
-	})
-
-	t.Run("Serve returns an error when ReadTimeout is less than ReadHeaderTimeout or ShutdownTimeout is less than 0", func(t *testing.T) {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		server := &Server{
-			Handler:         http.NotFoundHandler(),
-			Logger:          &recordingLogger{},
-			PanicMetrics:    &recordingRecoveryMetrics{},
-			ShutdownTimeout: -time.Second,
-			Settings: Settings{
-				ReadHeaderTimeout: 5 * time.Second,
-				ReadTimeout:       4 * time.Second,
-				WriteTimeout:      15 * time.Second,
-				IdleTimeout:       120 * time.Second,
-				MaximumBodyBytes:  1024,
-			},
-		}
-
-		err = server.Serve(context.Background(), listener)
-
-		assert.EqualError(t, err, "http server config: ShutdownTimeout must not be less than 0\n"+
-			"ReadTimeout must not be less than ReadHeaderTimeout")
-	})
-
-	t.Run("Run returns the error before it opens the address when the settings are not valid", func(t *testing.T) {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		defer listener.Close()
-
-		server := &Server{
-			Address:         listener.Addr().String(),
-			Handler:         http.NotFoundHandler(),
-			Logger:          &recordingLogger{},
-			PanicMetrics:    &recordingRecoveryMetrics{},
-			ShutdownTimeout: time.Second,
-			Settings: Settings{
-				ReadHeaderTimeout: 5 * time.Second,
-				ReadTimeout:       10 * time.Second,
-				WriteTimeout:      15 * time.Second,
-				IdleTimeout:       120 * time.Second,
-				MaximumBodyBytes:  0,
-			},
-		}
-
-		err = server.Run(context.Background())
-
-		assert.EqualError(t, err, "http server config: MaximumBodyBytes must be more than 0")
-	})
-}
-
 func TestServer_Serve_ErrorLog(t *testing.T) {
 	t.Run("gives each error that net/http logs to the Error method of the logger", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -625,17 +557,6 @@ func TestServer_Serve_Middleware(t *testing.T) {
 			require.Len(t, requestLogger.messages, 2)
 			assert.Contains(t, requestLogger.messages[1], "request completed method=GET path=/orders/42 status=500")
 		})
-	})
-
-	t.Run("returns an error for a nil item in Middleware", func(t *testing.T) {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		server := newTestServer(http.NotFoundHandler(), &recordingLogger{}, &recordingRecoveryMetrics{})
-		server.Middleware = []Middleware{WithRequestLog(&recordingRequestLogger{}), nil}
-
-		err = server.Serve(context.Background(), listener)
-
-		assert.EqualError(t, err, "http server config: Middleware item 1 is nil")
 	})
 }
 

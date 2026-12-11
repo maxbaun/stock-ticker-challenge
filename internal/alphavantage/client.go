@@ -16,10 +16,10 @@ import (
 )
 
 const (
-	API_KEY_REPLACEMENT    = "<api-key>"
-	MAXIMUM_DAILY_DAYS     = 100
-	MAXIMUM_RESPONSE_BYTES = 1 << 20
-	UPSTREAM_NAME          = "alpha-vantage"
+	apiKeyReplacement    = "<api-key>"
+	MaximumDailyDays     = 100
+	maximumResponseBytes = 1 << 20
+	UpstreamName         = "alpha-vantage"
 )
 
 var (
@@ -81,7 +81,7 @@ func (client *Client) DailyCloses(ctx context.Context, symbol stockticker.Symbol
 		return nil, fmt.Errorf("Alpha Vantage returned status %d", response.StatusCode)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(response.Body, MAXIMUM_RESPONSE_BYTES+1))
+	body, err := io.ReadAll(io.LimitReader(response.Body, maximumResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read the Alpha Vantage response: %w", err)
 	}
@@ -95,19 +95,19 @@ func (client *Client) DailyCloses(ctx context.Context, symbol stockticker.Symbol
 func (client *Client) countResponse(err error) {
 	switch {
 	case err == nil:
-		client.metrics.ResponseSucceeded(UPSTREAM_NAME)
+		client.metrics.ResponseSucceeded(UpstreamName)
 	case errors.Is(err, ErrRequestRejected):
-		client.metrics.ResponseRejected(UPSTREAM_NAME)
+		client.metrics.ResponseRejected(UpstreamName)
 	case errors.Is(err, stockticker.ErrSymbolNotFound):
-		client.metrics.SymbolNotFound(UPSTREAM_NAME)
+		client.metrics.SymbolNotFound(UpstreamName)
 	default:
-		client.metrics.ResponseNotValid(UPSTREAM_NAME)
+		client.metrics.ResponseNotValid(UpstreamName)
 	}
 }
 
 func dailyClosesFromBody(body []byte, apiKey string) ([]stockticker.DailyClose, error) {
-	if len(body) > MAXIMUM_RESPONSE_BYTES {
-		return nil, fmt.Errorf("the Alpha Vantage response is more than %d bytes", MAXIMUM_RESPONSE_BYTES)
+	if len(body) > maximumResponseBytes {
+		return nil, fmt.Errorf("the Alpha Vantage response is more than %d bytes", maximumResponseBytes)
 	}
 
 	var decoded dailyTimeSeriesResponse
@@ -154,5 +154,5 @@ func withoutAPIKey(text string, apiKey string) string {
 		return text
 	}
 
-	return strings.ReplaceAll(text, apiKey, API_KEY_REPLACEMENT)
+	return strings.ReplaceAll(text, apiKey, apiKeyReplacement)
 }

@@ -15,7 +15,6 @@ type Upstream struct {
 	attempts           *prometheus.CounterVec
 	attemptDuration    *prometheus.HistogramVec
 	responses          *prometheus.CounterVec
-	rateLimitWait      *prometheus.HistogramVec
 }
 
 func (metrics *Metrics) Upstream() *Upstream {
@@ -50,11 +49,6 @@ func newUpstream(registry *prometheus.Registry) *Upstream {
 			Name: "upstream_responses_total",
 			Help: "Upstream responses with status 200, by the result in the body: succeeded, rejected, symbol_not_found or not_valid.",
 		}, []string{"upstream", "result"}),
-		rateLimitWait: promauto.With(registry).NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "upstream_rate_limit_wait_seconds",
-			Help:    "Time that an attempt to an upstream waits for the rate limit before it is sent.",
-			Buckets: []float64{0, 0.5, 1, 2, 4, 8, 16},
-		}, []string{"upstream"}),
 	}
 }
 
@@ -102,8 +96,4 @@ func (upstream *Upstream) SymbolNotFound(name string) {
 
 func (upstream *Upstream) ResponseNotValid(name string) {
 	upstream.responses.WithLabelValues(name, "not_valid").Inc()
-}
-
-func (upstream *Upstream) RateLimitWaited(name string, duration time.Duration) {
-	upstream.rateLimitWait.WithLabelValues(name).Observe(duration.Seconds())
 }

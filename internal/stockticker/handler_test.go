@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const MSFT_SEVEN_DAYS_BODY = `{
+const msftSevenDaysBody = `{
   "symbol": "MSFT",
   "as_of": "2026-12-09",
   "number_of_days": 7,
@@ -36,7 +36,7 @@ func TestHandler(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, response.Code)
 		assert.Equal(t, "application/json", response.Header().Get("Content-Type"))
-		assert.JSONEq(t, MSFT_SEVEN_DAYS_BODY, response.Body.String())
+		assert.JSONEq(t, msftSevenDaysBody, response.Body.String())
 	})
 
 	t.Run("sets Cache-Control to public with the response maximum age on a 200", func(t *testing.T) {

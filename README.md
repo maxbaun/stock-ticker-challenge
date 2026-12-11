@@ -58,7 +58,6 @@ curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
 | Port | Path | Description |
 |---|---|---|
 | `5000` | `GET /stock-ticker` | Closing prices and their average |
-| `5000` | `GET /` | Name of the service |
 | `5001` | `GET /livez`, `GET /readyz` | Liveness and readiness probes |
 | `5002` | `GET /` | Prometheus metrics |
 
@@ -109,7 +108,8 @@ Prometheus reads the metrics on port `5002`. The main metrics:
 | `price_refreshes_total` | Background refreshes: `succeeded` or `failed` |
 | `price_refresh_last_pass_timestamp_seconds` | Time of the last refresh |
 | `stock_price_age_seconds` | Age of the newest close that the API returned |
-| `cache_requests_total` | Cache reads: `hit` or `miss` |
+| `cache_requests_total` | Cache reads: `hit`, `stale` or `miss` |
+| `cache_refreshes_skipped_total` | Refreshes that did not call Alpha Vantage because the cache had prices from this interval |
 | `health_check_healthy` | Result of each health check: `1` or `0` |
 
 Recommended alerts:

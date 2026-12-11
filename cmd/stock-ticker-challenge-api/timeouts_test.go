@@ -21,6 +21,6 @@ func TestTimeouts(t *testing.T) {
 	})
 
 	t.Run("the request completion timeout is not less than the write timeout", func(t *testing.T) {
-		assert.GreaterOrEqual(t, time.Duration(REQUEST_COMPLETION_TIMEOUT), httpServerSettings.WriteTimeout)
+		assert.GreaterOrEqual(t, time.Duration(requestCompletionTimeout), httpServerSettings.WriteTimeout)
 	})
 }

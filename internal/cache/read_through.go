@@ -2,40 +2,31 @@ package cache
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"runtime/debug"
 	"time"
 
 	"stock-ticker-challenge/internal/sharedcall"
+	"stock-ticker-challenge/internal/stockticker"
 )
 
 type Logger interface {
 	DebugContext(ctx context.Context, msg string, args ...any)
-	ErrorContext(ctx context.Context, msg string, args ...any)
 }
 
 type Metrics interface {
 	Hit(name string)
-
+	Stale(name string)
 	Miss(name string)
-	LoadSucceeded(name string, duration time.Duration)
 
+	LoadSucceeded(name string, duration time.Duration)
 	LoadFailed(name string, duration time.Duration)
 
-	StoreReadFailed(name string, reason string)
-	StoreWriteFailed(name string, reason string)
+	RefreshSkipped(name string)
 }
 
-const (
-	STORE_FAILURE_REASON_ERROR   = "error"
-	STORE_FAILURE_REASON_TIMEOUT = "timeout"
-)
-
 type Settings struct {
-	LoadTimeout  time.Duration
-	StoreTimeout time.Duration
-	TimeToLive   time.Duration
+	LoadTimeout     time.Duration
+	RefreshInterval time.Duration
+	TimeToLive      time.Duration
 }
 
 type Config struct {
@@ -45,158 +36,76 @@ type Config struct {
 	Settings
 }
 
-type LoadFunc[V any] func(ctx context.Context, key string) (V, error)
-
-type ReadThrough[V any] struct {
+type ReadThrough struct {
 	config      Config
-	store       Store[V]
-	load        LoadFunc[V]
-	sharedLoads sharedcall.Group[string, V]
+	store       Store
+	reader      stockticker.PriceReader
+	sharedLoads sharedcall.Group[stockticker.Symbol, []stockticker.DailyClose]
 }
 
-func NewReadThrough[V any](config Config, store Store[V], load LoadFunc[V]) (*ReadThrough[V], error) {
-	cache := &ReadThrough[V]{
+func NewReadThrough(config Config, store Store, reader stockticker.PriceReader) *ReadThrough {
+	return &ReadThrough{
 		config: config,
 		store:  store,
-		load:   load,
+		reader: reader,
 	}
-
-	if err := cache.validate(); err != nil {
-		return nil, err
-	}
-
-	return cache, nil
 }
 
-func (cache *ReadThrough[V]) Get(ctx context.Context, key string) (V, error) {
-	if value, found := cache.readStore(ctx, key); found {
-		cache.config.Metrics.Hit(cache.config.Name)
-		cache.config.Logger.DebugContext(ctx, "cache hit", "key", key)
+func (cache *ReadThrough) DailyCloses(ctx context.Context, symbol stockticker.Symbol) ([]stockticker.DailyClose, error) {
+	if entry, found := cache.store.Get(symbol); found {
+		if time.Since(entry.StoredAt) < cache.config.TimeToLive {
+			cache.config.Metrics.Hit(cache.config.Name)
+			cache.config.Logger.DebugContext(ctx, "cache hit", "symbol", symbol.String())
+		} else {
+			cache.config.Metrics.Stale(cache.config.Name)
+			cache.config.Logger.DebugContext(ctx, "cache stale, serves the stored value", "symbol", symbol.String(), "stored_at", entry.StoredAt)
+		}
 
-		return value, nil
+		return entry.DailyCloses, nil
 	}
 
 	cache.config.Metrics.Miss(cache.config.Name)
-	cache.config.Logger.DebugContext(ctx, "cache miss, waits for the load", "key", key)
+	cache.config.Logger.DebugContext(ctx, "cache miss, waits for the load", "symbol", symbol.String())
 
-	return cache.sharedLoads.Do(ctx, key, func(detachedContext context.Context) (V, error) {
-		return cache.loadAndStore(detachedContext, key)
+	return cache.sharedLoads.Do(ctx, symbol, func(detachedContext context.Context) ([]stockticker.DailyClose, error) {
+		return cache.loadAndStore(detachedContext, symbol)
 	})
 }
 
-func (cache *ReadThrough[V]) Refresh(ctx context.Context, key string) error {
-	_, err := cache.sharedLoads.Do(ctx, key, func(detachedContext context.Context) (V, error) {
-		return cache.loadAndStore(detachedContext, key)
+func (cache *ReadThrough) Refresh(ctx context.Context, symbol stockticker.Symbol) error {
+	if entry, found := cache.store.Get(symbol); found && time.Since(entry.StoredAt) < cache.config.RefreshInterval {
+		cache.config.Metrics.RefreshSkipped(cache.config.Name)
+		cache.config.Logger.DebugContext(ctx, "refresh skipped, the stored value is from this interval", "symbol", symbol.String(), "stored_at", entry.StoredAt)
+
+		return nil
+	}
+
+	_, err := cache.sharedLoads.Do(ctx, symbol, func(detachedContext context.Context) ([]stockticker.DailyClose, error) {
+		return cache.loadAndStore(detachedContext, symbol)
 	})
 
 	return err
 }
 
-func (cache *ReadThrough[V]) readStore(ctx context.Context, key string) (value V, found bool) {
-	storeContext, cancel := context.WithTimeout(ctx, cache.config.StoreTimeout)
-	defer cancel()
-
-	value, found, err := cache.store.Get(storeContext, key)
-	if err != nil {
-		cache.config.Metrics.StoreReadFailed(cache.config.Name, storeFailureReason(err))
-		cache.config.Logger.ErrorContext(ctx, "store read failed, loads the value", "key", key, "error", err)
-		return value, false
-	}
-
-	return value, found
-}
-
-func (cache *ReadThrough[V]) loadAndStore(detachedContext context.Context, key string) (V, error) {
+func (cache *ReadThrough) loadAndStore(detachedContext context.Context, symbol stockticker.Symbol) ([]stockticker.DailyClose, error) {
 	ctx, cancel := context.WithTimeout(detachedContext, cache.config.LoadTimeout)
 	defer cancel()
 
 	start := time.Now()
-	value, err := cache.loadWithPanicRecovery(ctx, key)
+	closes, err := cache.reader.DailyCloses(ctx, symbol)
 	duration := time.Since(start)
 
 	if err != nil {
 		cache.config.Metrics.LoadFailed(cache.config.Name, duration)
-		cache.config.Logger.DebugContext(detachedContext, "load failed", "key", key, "duration", duration, "error", err)
+		cache.config.Logger.DebugContext(detachedContext, "load failed", "symbol", symbol.String(), "duration", duration, "error", err)
 
-		return value, err
+		return nil, err
 	}
 
 	cache.config.Metrics.LoadSucceeded(cache.config.Name, duration)
-	cache.config.Logger.DebugContext(detachedContext, "load succeeded", "key", key, "duration", duration)
+	cache.config.Logger.DebugContext(detachedContext, "load succeeded", "symbol", symbol.String(), "duration", duration)
 
-	cache.writeStore(detachedContext, key, value)
+	cache.store.Set(symbol, Entry{DailyCloses: closes, StoredAt: time.Now()})
 
-	return value, nil
-}
-
-func (cache *ReadThrough[V]) writeStore(ctx context.Context, key string, value V) {
-	storeContext, cancel := context.WithTimeout(ctx, cache.config.StoreTimeout)
-	defer cancel()
-
-	if err := cache.store.Set(storeContext, key, value, cache.config.TimeToLive); err != nil {
-		cache.config.Metrics.StoreWriteFailed(cache.config.Name, storeFailureReason(err))
-		cache.config.Logger.ErrorContext(ctx, "store write failed", "key", key, "error", err)
-	}
-}
-
-func storeFailureReason(err error) string {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return STORE_FAILURE_REASON_TIMEOUT
-	}
-
-	return STORE_FAILURE_REASON_ERROR
-}
-
-func (cache *ReadThrough[V]) loadWithPanicRecovery(ctx context.Context, key string) (value V, err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			cache.config.Logger.ErrorContext(ctx, "load panicked", "key", key, "panic", fmt.Sprint(recovered), "stack", string(debug.Stack()))
-			err = fmt.Errorf("load for %s panicked: %v", key, recovered)
-		}
-	}()
-
-	return cache.load(ctx, key)
-}
-
-func (cache *ReadThrough[V]) validate() error {
-	config := cache.config
-	var problems []error
-
-	if config.Name == "" {
-		problems = append(problems, errors.New("Name is empty"))
-	}
-
-	if config.TimeToLive <= 0 {
-		problems = append(problems, errors.New("TimeToLive must be more than 0"))
-	}
-
-	if config.LoadTimeout <= 0 {
-		problems = append(problems, errors.New("LoadTimeout must be more than 0"))
-	}
-
-	if config.StoreTimeout <= 0 {
-		problems = append(problems, errors.New("StoreTimeout must be more than 0"))
-	}
-
-	if config.Logger == nil {
-		problems = append(problems, errors.New("Logger is nil"))
-	}
-
-	if config.Metrics == nil {
-		problems = append(problems, errors.New("Metrics is nil"))
-	}
-
-	if cache.store == nil {
-		problems = append(problems, errors.New("store is nil"))
-	}
-
-	if cache.load == nil {
-		problems = append(problems, errors.New("load is nil"))
-	}
-
-	if len(problems) > 0 {
-		return fmt.Errorf("cache config: %w", errors.Join(problems...))
-	}
-
-	return nil
+	return closes, nil
 }

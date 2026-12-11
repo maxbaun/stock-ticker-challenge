@@ -15,7 +15,7 @@ import (
 	"stock-ticker-challenge/internal/stockticker"
 )
 
-const DAILY_TIME_SERIES_BODY = `{
+const dailyTimeSeriesBody = `{
     "Meta Data": {
         "1. Information": "Daily Prices (open, high, low, close) and Volumes",
         "2. Symbol": "MSFT",
@@ -47,7 +47,7 @@ func TestClient_DailyCloses(t *testing.T) {
 		var query url.Values
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 			method, path, query = request.Method, request.URL.Path, request.URL.Query()
-			_, _ = response.Write([]byte(DAILY_TIME_SERIES_BODY))
+			_, _ = response.Write([]byte(dailyTimeSeriesBody))
 		}))
 		defer server.Close()
 		symbol, err := stockticker.ParseSymbol("MSFT")
@@ -68,7 +68,7 @@ func TestClient_DailyCloses(t *testing.T) {
 
 	t.Run("returns one close for each row, with the date and the closing price", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-			_, _ = response.Write([]byte(DAILY_TIME_SERIES_BODY))
+			_, _ = response.Write([]byte(dailyTimeSeriesBody))
 		}))
 		defer server.Close()
 		symbol, err := stockticker.ParseSymbol("MSFT")
@@ -112,7 +112,7 @@ func TestClient_DailyCloses(t *testing.T) {
 	t.Run("returns ErrRateLimited with the text of Alpha Vantage for a 429", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			response.WriteHeader(http.StatusTooManyRequests)
-			_, _ = response.Write([]byte(RATE_LIMIT_INFORMATION_BODY))
+			_, _ = response.Write([]byte(rateLimitInformationBody))
 		}))
 		defer server.Close()
 		symbol, err := stockticker.ParseSymbol("MSFT")
@@ -143,7 +143,7 @@ func TestClient_DailyCloses(t *testing.T) {
 
 	t.Run("returns ErrRequestRejected with the text of Alpha Vantage for other Information", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-			_, _ = response.Write([]byte(PREMIUM_INFORMATION_BODY))
+			_, _ = response.Write([]byte(premiumInformationBody))
 		}))
 		defer server.Close()
 		symbol, err := stockticker.ParseSymbol("MSFT")
@@ -210,7 +210,7 @@ func TestClient_DailyCloses(t *testing.T) {
 
 	t.Run("returns an error for a body that is more than the maximum size", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-			_, _ = response.Write([]byte(strings.Repeat(" ", MAXIMUM_RESPONSE_BYTES+1)))
+			_, _ = response.Write([]byte(strings.Repeat(" ", maximumResponseBytes+1)))
 		}))
 		defer server.Close()
 		symbol, err := stockticker.ParseSymbol("MSFT")
@@ -251,7 +251,7 @@ func TestClient_DailyCloses(t *testing.T) {
 func TestClient_DailyCloses_Metrics(t *testing.T) {
 	t.Run("counts a response with closes as succeeded", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-			_, _ = response.Write([]byte(DAILY_TIME_SERIES_BODY))
+			_, _ = response.Write([]byte(dailyTimeSeriesBody))
 		}))
 		defer server.Close()
 		metrics := &recordingMetrics{}
@@ -311,7 +311,7 @@ func TestClient_DailyCloses_Metrics(t *testing.T) {
 
 	t.Run("counts a body that is more than the maximum size as not valid", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-			_, _ = response.Write([]byte(strings.Repeat(" ", MAXIMUM_RESPONSE_BYTES+1)))
+			_, _ = response.Write([]byte(strings.Repeat(" ", maximumResponseBytes+1)))
 		}))
 		defer server.Close()
 		metrics := &recordingMetrics{}
@@ -327,7 +327,7 @@ func TestClient_DailyCloses_Metrics(t *testing.T) {
 	t.Run("counts a 429 with a rate-limit body as rejected", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 			response.WriteHeader(http.StatusTooManyRequests)
-			_, _ = response.Write([]byte(RATE_LIMIT_INFORMATION_BODY))
+			_, _ = response.Write([]byte(rateLimitInformationBody))
 		}))
 		defer server.Close()
 		metrics := &recordingMetrics{}

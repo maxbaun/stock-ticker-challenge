@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const REFRESH_INTERVAL = 30 * time.Minute
+const refreshInterval = 30 * time.Minute
 
 type refresherTest struct {
 	logger    *recordingLogger
@@ -23,7 +23,7 @@ type refresherTest struct {
 func newRefresherTest(t *testing.T, errs map[string]error) refresherTest {
 	t.Helper()
 
-	return newRefresherTestWithInterval(t, REFRESH_INTERVAL, errs)
+	return newRefresherTestWithInterval(t, refreshInterval, errs)
 }
 
 func newRefresherTestWithInterval(t *testing.T, interval time.Duration, errs map[string]error) refresherTest {
@@ -79,7 +79,7 @@ func TestNewRefresher(t *testing.T) {
 	})
 
 	t.Run("returns an error when there is no symbol", func(t *testing.T) {
-		_, err := NewRefresher(RefresherConfig{Interval: REFRESH_INTERVAL})
+		_, err := NewRefresher(RefresherConfig{Interval: refreshInterval})
 
 		assert.EqualError(t, err, "the refresher has no symbol")
 	})
@@ -105,7 +105,7 @@ func TestRefresher_Run(t *testing.T) {
 			stop := test.start(t)
 			defer stop()
 
-			time.Sleep(REFRESH_INTERVAL)
+			time.Sleep(refreshInterval)
 			synctest.Wait()
 
 			assert.Equal(t, []string{"MSFT", "MSFT"}, test.upstream.refreshedSymbols())
@@ -174,9 +174,9 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 			sleepAndWait((5 + 10 + 20 + 40 + 80 + 160) * time.Second)
 			require.Equal(t, 7, test.metrics.passes())
 
-			sleepAndWait(FIRST_LOAD_MAXIMUM_RETRY)
+			sleepAndWait(firstLoadMaximumRetry)
 			assert.Equal(t, 8, test.metrics.passes())
-			sleepAndWait(FIRST_LOAD_MAXIMUM_RETRY)
+			sleepAndWait(firstLoadMaximumRetry)
 			assert.Equal(t, 9, test.metrics.passes())
 		})
 	})
@@ -202,10 +202,10 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 			defer stop()
 			test.upstream.setErrors(nil)
 
-			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+			sleepAndWait(firstLoadInitialRetry)
 			require.Equal(t, 2, test.metrics.passes())
 
-			sleepAndWait(REFRESH_INTERVAL - time.Nanosecond)
+			sleepAndWait(refreshInterval - time.Nanosecond)
 			assert.Equal(t, 2, test.metrics.passes())
 			sleepAndWait(time.Nanosecond)
 			assert.Equal(t, 3, test.metrics.passes())
@@ -219,12 +219,12 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 			defer stop()
 			test.upstream.setErrors(refreshFails())
 
-			sleepAndWait(REFRESH_INTERVAL)
+			sleepAndWait(refreshInterval)
 			require.Equal(t, 2, test.metrics.passes())
 
-			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+			sleepAndWait(firstLoadInitialRetry)
 			assert.Equal(t, 2, test.metrics.passes())
-			sleepAndWait(REFRESH_INTERVAL - FIRST_LOAD_INITIAL_RETRY)
+			sleepAndWait(refreshInterval - firstLoadInitialRetry)
 			assert.Equal(t, 3, test.metrics.passes())
 		})
 	})
@@ -235,7 +235,7 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 			stop := test.start(t)
 			defer stop()
 
-			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+			sleepAndWait(firstLoadInitialRetry)
 
 			assert.Equal(t, []string{
 				"first refresh failed, retries retry_in=5s",
@@ -272,7 +272,7 @@ func TestRefresher_PricesLoaded(t *testing.T) {
 			require.Error(t, test.refresher.PricesLoaded(t.Context()))
 			test.upstream.setErrors(nil)
 
-			sleepAndWait(FIRST_LOAD_INITIAL_RETRY)
+			sleepAndWait(firstLoadInitialRetry)
 
 			assert.NoError(t, test.refresher.PricesLoaded(t.Context()))
 		})
@@ -296,7 +296,7 @@ func TestRefresher_LastPassIsRecent(t *testing.T) {
 			stop := test.start(t)
 			defer stop()
 
-			time.Sleep(2 * REFRESH_INTERVAL)
+			time.Sleep(2 * refreshInterval)
 			synctest.Wait()
 
 			assert.NoError(t, test.refresher.LastPassIsRecent(t.Context()))
@@ -315,7 +315,7 @@ func TestRefresher_LastPassIsRecent(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			test := newRefresherTest(t, nil)
 
-			time.Sleep(2*REFRESH_INTERVAL + time.Second)
+			time.Sleep(2*refreshInterval + time.Second)
 
 			assert.EqualError(t, test.refresher.LastPassIsRecent(t.Context()), "the last refresh pass ended 1h0m1s ago")
 		})
