@@ -88,7 +88,7 @@ curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     Client -->|GET /stock-ticker| Service
     Service --> Cache{Prices in cache?}
     Cache -->|Yes| OK[200: closes and average]
