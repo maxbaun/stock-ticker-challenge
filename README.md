@@ -36,8 +36,8 @@ curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
 | Command | Action |
 |---|---|
 | `make test` | Run the unit tests |
-| `make dev` | Build the image and run it on ports 5000 |
-| `make deploy` | Build the image, load it into minikube, and apply the manifests. |
+| `make dev` | Build the image and run it on ports 5000, 5001, and 5002 |
+| `make deploy` | Build the image, load it into minikube, and apply the manifests |
 
 ## Configuration
 
@@ -81,7 +81,7 @@ curl -H 'Host: stock-ticker-challenge-api.local' http://127.0.0.1/stock-ticker
 
 | Status | Condition |
 |---|---|
-| `200` | The prices are available. |
+| `200` | The prices are available |
 | `404` | Alpha Vantage does not know the symbol |
 | `503` | Alpha Vantage failed |
 
