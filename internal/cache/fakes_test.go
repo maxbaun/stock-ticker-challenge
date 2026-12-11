@@ -209,7 +209,7 @@ func testCloses(price float64) []stockticker.DailyClose {
 
 var testSettings = Settings{
 	LoadTimeout: time.Second,
-	TimeToLive:  2 * time.Hour,
+	StaleAfter:  2 * time.Hour,
 }
 
 func newTestCache(reader stockticker.PriceReader) (*ReadThrough, *recordingLogger, *recordingMetrics) {

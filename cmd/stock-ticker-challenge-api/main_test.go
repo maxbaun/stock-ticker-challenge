@@ -164,10 +164,10 @@ func TestConfig(t *testing.T) {
 }
 
 func TestNewAlphaVantageConfig(t *testing.T) {
-	t.Run("keeps prices in the cache for 2 refresh intervals", func(t *testing.T) {
+	t.Run("marks prices stale after 2 refresh intervals", func(t *testing.T) {
 		alphaVantage := newAlphaVantageConfig(alphavantage.Settings{}, 30*time.Minute)
 
-		assert.Equal(t, time.Hour, alphaVantage.Cache.TimeToLive)
+		assert.Equal(t, time.Hour, alphaVantage.Cache.StaleAfter)
 	})
 }
 

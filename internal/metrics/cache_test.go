@@ -28,7 +28,7 @@ func TestCache_Hit(t *testing.T) {
 		metrics.Cache().Hit("users")
 
 		expected := `
-			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for a value older than the time to live, or miss.
+			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="hit"} 1
 		`
@@ -44,7 +44,7 @@ func TestCache_Miss(t *testing.T) {
 		metrics.Cache().Miss("users")
 
 		expected := `
-			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for a value older than the time to live, or miss.
+			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="miss"} 1
 		`
@@ -124,7 +124,7 @@ func TestCache_Stale(t *testing.T) {
 		metrics.Cache().Stale("users")
 
 		expected := `
-			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for a value older than the time to live, or miss.
+			# HELP cache_requests_total Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.
 			# TYPE cache_requests_total counter
 			cache_requests_total{cache="users",result="stale"} 1
 		`

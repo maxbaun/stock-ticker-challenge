@@ -29,14 +29,14 @@ func TestReadThrough_DailyCloses(t *testing.T) {
 		})
 	})
 
-	t.Run("returns the stored prices with no load until the time to live ends and counts a hit", func(t *testing.T) {
+	t.Run("returns the stored prices with no load until they are stale and counts a hit", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			reader := &scriptedReader{results: []loadResult{{closes: testCloses(420.55)}}}
 			cache, _, metrics := newTestCache(reader)
 			_, err := cache.DailyCloses(context.Background(), testSymbol(t))
 			require.NoError(t, err)
 
-			time.Sleep(testSettings.TimeToLive - time.Nanosecond)
+			time.Sleep(testSettings.StaleAfter - time.Nanosecond)
 			closes, err := cache.DailyCloses(context.Background(), testSymbol(t))
 
 			require.NoError(t, err)
@@ -47,14 +47,14 @@ func TestReadThrough_DailyCloses(t *testing.T) {
 		})
 	})
 
-	t.Run("returns the stored prices with no load after the time to live ends and counts a stale read", func(t *testing.T) {
+	t.Run("returns the stored prices with no load after they are stale and counts a stale read", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			reader := &scriptedReader{results: []loadResult{{closes: testCloses(420.55)}}}
 			cache, _, metrics := newTestCache(reader)
 			_, err := cache.DailyCloses(context.Background(), testSymbol(t))
 			require.NoError(t, err)
 
-			time.Sleep(testSettings.TimeToLive)
+			time.Sleep(testSettings.StaleAfter)
 			closes, err := cache.DailyCloses(context.Background(), testSymbol(t))
 
 			require.NoError(t, err)
@@ -228,7 +228,6 @@ func TestReadThrough_Refresh(t *testing.T) {
 			cache, _, _ := newTestCache(reader)
 			require.NoError(t, cache.Refresh(context.Background(), testSymbol(t)))
 
-			time.Sleep(time.Hour)
 			err := cache.Refresh(context.Background(), testSymbol(t))
 			require.NoError(t, err)
 			closes, err := cache.DailyCloses(context.Background(), testSymbol(t))
@@ -246,7 +245,6 @@ func TestReadThrough_Refresh(t *testing.T) {
 			cache, _, _ := newTestCache(reader)
 			require.NoError(t, cache.Refresh(context.Background(), testSymbol(t)))
 
-			time.Sleep(time.Hour)
 			err := cache.Refresh(context.Background(), testSymbol(t))
 			require.ErrorIs(t, err, loadErr)
 			closes, err := cache.DailyCloses(context.Background(), testSymbol(t))

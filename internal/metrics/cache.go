@@ -21,7 +21,7 @@ func newCache(registry *prometheus.Registry) *Cache {
 	return &Cache{
 		requests: promauto.With(registry).NewCounterVec(prometheus.CounterOpts{
 			Name: "cache_requests_total",
-			Help: "Reads from a cache, by result: hit for a fresh value, stale for a value older than the time to live, or miss.",
+			Help: "Reads from a cache, by result: hit for a fresh value, stale for an old value that is still returned, or miss.",
 		}, []string{"cache", "result"}),
 		loads: promauto.With(registry).NewCounterVec(prometheus.CounterOpts{
 			Name: "cache_loads_total",

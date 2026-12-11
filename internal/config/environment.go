@@ -11,7 +11,7 @@ import (
 
 func LoadFromEnvironment(target any) error {
 	value := reflect.ValueOf(target)
-	if value.Kind() != reflect.Ptr || value.Elem().Kind() != reflect.Struct {
+	if value.Kind() != reflect.Pointer || value.Elem().Kind() != reflect.Struct {
 		return errors.New("config must be a pointer to a struct")
 	}
 

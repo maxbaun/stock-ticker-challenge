@@ -23,7 +23,7 @@ type Metrics interface {
 
 type Settings struct {
 	LoadTimeout time.Duration
-	TimeToLive  time.Duration
+	StaleAfter  time.Duration
 }
 
 type Config struct {
@@ -50,7 +50,7 @@ func NewReadThrough(config Config, store Store, reader stockticker.PriceReader) 
 
 func (cache *ReadThrough) DailyCloses(ctx context.Context, symbol stockticker.Symbol) ([]stockticker.DailyClose, error) {
 	if entry, found := cache.store.Get(symbol); found {
-		if time.Since(entry.StoredAt) < cache.config.TimeToLive {
+		if time.Since(entry.StoredAt) < cache.config.StaleAfter {
 			cache.config.Metrics.Hit(cache.config.Name)
 			cache.config.Logger.DebugContext(ctx, "cache hit", "symbol", symbol.String())
 		} else {

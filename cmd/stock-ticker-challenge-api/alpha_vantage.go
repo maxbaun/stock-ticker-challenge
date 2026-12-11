@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	cacheLoadTimeout                  = 12 * time.Second
-	dailyClosesCacheName              = "alpha-vantage-daily-closes"
-	refreshIntervalsInCacheTimeToLive = 2
+	cacheLoadTimeout            = 12 * time.Second
+	dailyClosesCacheName        = "alpha-vantage-daily-closes"
+	refreshIntervalsBeforeStale = 2
 )
 
 type alphaVantageConfig struct {
@@ -28,7 +28,7 @@ func newAlphaVantageConfig(client alphavantage.Settings, refreshInterval time.Du
 	return alphaVantageConfig{
 		Cache: cache.Settings{
 			LoadTimeout: cacheLoadTimeout,
-			TimeToLive:  refreshIntervalsInCacheTimeToLive * refreshInterval,
+			StaleAfter:  refreshIntervalsBeforeStale * refreshInterval,
 		},
 		Client: client,
 		Retry: httpretry.Settings{

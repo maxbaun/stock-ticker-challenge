@@ -19,14 +19,14 @@ func Test_setField(t *testing.T) {
 		assert.Equal(t, int8(0), value)
 	})
 
-	t.Run("Should return an error for an unsupported type", func(t *testing.T) {
+	t.Run("returns an error for an unsupported type", func(t *testing.T) {
 		unsupportedType := func() {}
 		field := reflect.ValueOf(&unsupportedType).Elem()
 		err := setField(field, "value")
 		assert.EqualError(t, err, "unsupported field type: func")
 	})
 
-	t.Run("Should set a unit", func(t *testing.T) {
+	t.Run("sets an int", func(t *testing.T) {
 		var value int
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "1")
@@ -34,14 +34,14 @@ func Test_setField(t *testing.T) {
 		assert.Equal(t, int(1), value)
 	})
 
-	t.Run("Should return an error for invalid int", func(t *testing.T) {
+	t.Run("returns an error for a value that is not an int", func(t *testing.T) {
 		var value int
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "invalid int")
 		assert.ErrorContains(t, err, "invalid syntax")
 	})
 
-	t.Run("Should set a int8", func(t *testing.T) {
+	t.Run("sets an int8", func(t *testing.T) {
 		var value int8
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "1")
@@ -49,14 +49,14 @@ func Test_setField(t *testing.T) {
 		assert.Equal(t, int8(1), value)
 	})
 
-	t.Run("Should return an error for invalid int8", func(t *testing.T) {
+	t.Run("returns an error for a value that is not an int8", func(t *testing.T) {
 		var value int8
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "invalid int")
 		assert.ErrorContains(t, err, "invalid syntax")
 	})
 
-	t.Run("Should set a int16", func(t *testing.T) {
+	t.Run("sets an int16", func(t *testing.T) {
 		var value int16
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "1")
@@ -64,14 +64,14 @@ func Test_setField(t *testing.T) {
 		assert.Equal(t, int16(1), value)
 	})
 
-	t.Run("Should return an error for invalid int16", func(t *testing.T) {
+	t.Run("returns an error for a value that is not an int16", func(t *testing.T) {
 		var value int16
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "invalid int")
 		assert.ErrorContains(t, err, "invalid syntax")
 	})
 
-	t.Run("Should set a int32", func(t *testing.T) {
+	t.Run("sets an int32", func(t *testing.T) {
 		var value int32
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "1")
@@ -79,14 +79,14 @@ func Test_setField(t *testing.T) {
 		assert.Equal(t, int32(1), value)
 	})
 
-	t.Run("Should return an error for invalid int32", func(t *testing.T) {
+	t.Run("returns an error for a value that is not an int32", func(t *testing.T) {
 		var value int32
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "invalid int")
 		assert.ErrorContains(t, err, "invalid syntax")
 	})
 
-	t.Run("Should set a int64", func(t *testing.T) {
+	t.Run("sets an int64", func(t *testing.T) {
 		var value int64
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "1")
@@ -94,14 +94,14 @@ func Test_setField(t *testing.T) {
 		assert.Equal(t, int64(1), value)
 	})
 
-	t.Run("Should return an error for invalid int64", func(t *testing.T) {
+	t.Run("returns an error for a value that is not an int64", func(t *testing.T) {
 		var value int64
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "invalid int")
 		assert.ErrorContains(t, err, "invalid syntax")
 	})
 
-	t.Run("Should set as a string", func(t *testing.T) {
+	t.Run("sets a string", func(t *testing.T) {
 		var value string
 		field := reflect.ValueOf(&value).Elem()
 		err := setField(field, "string value")
