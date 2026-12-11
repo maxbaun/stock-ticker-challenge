@@ -1,5 +1,7 @@
 # stock-ticker-challenge
 
+[[_TOC_]]
+
 A Go web service that returns the last `NDAYS` closing prices of the stock `SYMBOL` and the average closing price over those days.
 
 ## Quick start
