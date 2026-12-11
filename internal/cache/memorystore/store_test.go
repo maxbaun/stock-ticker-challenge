@@ -11,7 +11,6 @@ import (
 
 	"stock-ticker-challenge/internal/cache"
 	"stock-ticker-challenge/internal/cache/storetest"
-	"stock-ticker-challenge/internal/config"
 )
 
 func TestNew(t *testing.T) {
@@ -129,39 +128,6 @@ func TestStore_Set(t *testing.T) {
 		assert.Equal(t, []string{"store full, removed a random key key=user-2 removed_key=user-1"}, logger.debugMessages())
 		require.Len(t, logger.recordedContexts(), 1)
 		assert.Equal(t, "request-1", logger.recordedContexts()[0].Value(requestIDKey{}))
-	})
-}
-
-func TestSettings(t *testing.T) {
-	t.Run("loads the default maximum entries, and the default is valid", func(t *testing.T) {
-		var serviceConfig struct {
-			UsersCacheStore Settings `envPrefix:"USERS_CACHE_"`
-		}
-
-		err := config.LoadFromEnvironment(&serviceConfig)
-
-		require.NoError(t, err)
-		assert.Equal(t, Settings{MaximumEntries: 1000}, serviceConfig.UsersCacheStore)
-		store, err := New[string](Config{
-			Name:     "users",
-			Settings: serviceConfig.UsersCacheStore,
-			Logger:   &recordingLogger{},
-			Metrics:  &recordingMetrics{},
-		})
-		assert.NoError(t, err)
-		assert.NotNil(t, store)
-	})
-
-	t.Run("loads the maximum entries from the environment under the prefix of the cache", func(t *testing.T) {
-		var serviceConfig struct {
-			UsersCacheStore Settings `envPrefix:"USERS_CACHE_"`
-		}
-		t.Setenv("USERS_CACHE_MAXIMUM_ENTRIES", "50")
-
-		err := config.LoadFromEnvironment(&serviceConfig)
-
-		require.NoError(t, err)
-		assert.Equal(t, 50, serviceConfig.UsersCacheStore.MaximumEntries)
 	})
 }
 

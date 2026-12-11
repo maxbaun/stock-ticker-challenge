@@ -9,8 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"stock-ticker-challenge/internal/config"
 )
 
 func TestNewReadThrough(t *testing.T) {
@@ -786,25 +784,4 @@ func TestReadThrough_Get_DebugLogs(t *testing.T) {
 		})
 	})
 
-}
-
-func TestSettings(t *testing.T) {
-	t.Run("loads the defaults, and they are valid", func(t *testing.T) {
-		var serviceConfig struct {
-			UsersCache Settings `envPrefix:"USERS_CACHE_"`
-		}
-
-		err := config.LoadFromEnvironment(&serviceConfig)
-
-		require.NoError(t, err)
-		assert.Equal(t, Settings{
-			TimeToLive:   time.Hour,
-			LoadTimeout:  12 * time.Second,
-			StoreTimeout: time.Second,
-		}, serviceConfig.UsersCache)
-		loader := &scriptedLoader{}
-		cache, err := NewReadThrough(Config{Name: "users", Settings: serviceConfig.UsersCache, Logger: &recordingLogger{}, Metrics: &recordingMetrics{}}, newTestMemoryStore(t), loader.load)
-		assert.NoError(t, err)
-		assert.NotNil(t, cache)
-	})
 }

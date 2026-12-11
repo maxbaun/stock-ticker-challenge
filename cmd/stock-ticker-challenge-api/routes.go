@@ -5,9 +5,9 @@ import (
 	"net/http"
 )
 
-func registerRoutes(api *http.ServeMux, cfg Config, stockTicker http.Handler) {
+func registerRoutes(api *http.ServeMux, stockTicker http.Handler) {
 	api.HandleFunc("GET /{$}", func(response http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(response, "%s\n", cfg.ServiceName)
+		fmt.Fprintf(response, "%s\n", SERVICE_NAME)
 	})
 
 	api.Handle("GET /stock-ticker", stockTicker)

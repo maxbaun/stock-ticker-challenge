@@ -14,6 +14,7 @@ dev: build
 deploy: build
 	minikube image load $(APP):$(IMAGE_VERSION)
 	minikube addons enable ingress
+	kubectl -n ingress-nginx wait --for=condition=ready pod -l app.kubernetes.io/component=controller --timeout=180s
 	kubectl apply -f deployments/kubernetes/$(APP)
 	kubectl rollout restart deployment/$(APP)
 	kubectl rollout status deployment/$(APP)

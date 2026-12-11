@@ -20,11 +20,11 @@ type Logger interface {
 type Middleware func(next http.Handler) http.Handler
 
 type Settings struct {
-	IdleTimeout       time.Duration `default:"120s" env:"IDLE_TIMEOUT"`
-	MaximumBodyBytes  int64         `default:"1048576" env:"MAXIMUM_BODY_BYTES"`
-	ReadHeaderTimeout time.Duration `default:"5s" env:"READ_HEADER_TIMEOUT"`
-	ReadTimeout       time.Duration `default:"10s" env:"READ_TIMEOUT"`
-	WriteTimeout      time.Duration `default:"15s" env:"WRITE_TIMEOUT"`
+	IdleTimeout       time.Duration
+	MaximumBodyBytes  int64
+	ReadHeaderTimeout time.Duration
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
 }
 
 type Server struct {

@@ -28,7 +28,7 @@ type RefresherConfig struct {
 	Logger    Logger
 	Metrics   RefreshMetrics
 	Refresher PriceRefresher
-	Symbols   []Symbol
+	Symbol    Symbol
 }
 
 type Refresher struct {
@@ -43,8 +43,8 @@ func NewRefresher(config RefresherConfig) (*Refresher, error) {
 		return nil, errors.New("the refresh interval must be more than 0")
 	}
 
-	if len(config.Symbols) == 0 {
-		return nil, errors.New("the refresher has no symbols")
+	if config.Symbol == (Symbol{}) {
+		return nil, errors.New("the refresher has no symbol")
 	}
 
 	return &Refresher{config: config, lastPassEnd: time.Now()}, nil
@@ -54,7 +54,7 @@ func (refresher *Refresher) Run(ctx context.Context) error {
 	firstLoadRetry := FIRST_LOAD_INITIAL_RETRY
 
 	for {
-		refresher.refreshAll(ctx)
+		refresher.refresh(ctx)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -99,29 +99,25 @@ func (refresher *Refresher) LastPassIsRecent(context.Context) error {
 	return nil
 }
 
-func (refresher *Refresher) refreshAll(ctx context.Context) {
-	loaded := 0
-	for _, symbol := range refresher.config.Symbols {
-		err := refresher.config.Refresher.Refresh(ctx, symbol)
-		if ctx.Err() != nil {
-			return
-		}
+func (refresher *Refresher) refresh(ctx context.Context) {
+	symbol := refresher.config.Symbol
+	err := refresher.config.Refresher.Refresh(ctx, symbol)
+	if ctx.Err() != nil {
+		return
+	}
 
-		if err != nil {
-			refresher.config.Metrics.RefreshFailed()
-			refresher.config.Logger.ErrorContext(ctx, "refresh failed", "symbol", symbol.String(), "error", err)
-			continue
-		}
-
+	if err != nil {
+		refresher.config.Metrics.RefreshFailed()
+		refresher.config.Logger.ErrorContext(ctx, "refresh failed", "symbol", symbol.String(), "error", err)
+	} else {
 		refresher.config.Metrics.RefreshSucceeded()
-		loaded++
 	}
 
 	completedAt := time.Now()
 
 	refresher.mutex.Lock()
 	refresher.lastPassEnd = completedAt
-	if loaded > 0 {
+	if err == nil {
 		refresher.pricesLoaded = true
 	}
 	refresher.mutex.Unlock()

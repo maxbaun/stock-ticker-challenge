@@ -8,12 +8,12 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"stock-ticker-challenge/internal/alphavantage"
-	"stock-ticker-challenge/internal/config"
 	"stock-ticker-challenge/internal/metrics"
 	"stock-ticker-challenge/internal/stockticker"
 )
@@ -34,15 +34,12 @@ func newTestAlphaVantageClient(t *testing.T, bodies ...string) (*alphavantage.Cl
 	}))
 	t.Cleanup(server.Close)
 
-	setRequiredEnvironment(t)
-	t.Setenv("ALPHA_VANTAGE_BASE_URL", server.URL)
-	t.Setenv("ALPHA_VANTAGE_RATE_LIMIT_REQUESTS_PER_SECOND", "1000")
-	t.Setenv("ALPHA_VANTAGE_RETRY_INITIAL_BACKOFF", "1ms")
-	var cfg Config
-	require.NoError(t, config.LoadFromEnvironment(&cfg))
+	alphaVantage := newAlphaVantageConfig(alphavantage.Settings{APIKey: "test-key", BaseURL: server.URL}, time.Hour)
+	alphaVantage.RateLimit.RequestsPerSecond = 1000
+	alphaVantage.Retry.InitialBackoff = time.Millisecond
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	client, err := newAlphaVantageClient(cfg.AlphaVantage, logger, metrics.New(logger))
+	client, err := newAlphaVantageClient(alphaVantage, logger, metrics.New(logger))
 	require.NoError(t, err)
 
 	return client, &calls

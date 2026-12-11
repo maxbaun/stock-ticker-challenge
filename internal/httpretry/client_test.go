@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"stock-ticker-challenge/internal/config"
 )
 
 func TestNewClient(t *testing.T) {
@@ -151,51 +149,6 @@ func TestDefaultRandomJitterFactor(t *testing.T) {
 		result1 := DefaultRandomJitterFactor()
 		result2 := DefaultRandomJitterFactor()
 		assert.NotEqual(t, result1, result2)
-	})
-}
-
-func TestSettings(t *testing.T) {
-	t.Run("loads the defaults from an empty environment, and the defaults are valid", func(t *testing.T) {
-		var settings Settings
-
-		err := config.LoadFromEnvironment(&settings)
-
-		require.NoError(t, err)
-		assert.Equal(t, Settings{
-			MaximumAttempts:         3,
-			AttemptTimeout:          3 * time.Second,
-			InitialBackoff:          200 * time.Millisecond,
-			MaximumBackoff:          2 * time.Second,
-			Jitter:                  0.2,
-			MaximumDrainedBodyBytes: 65536,
-		}, settings)
-		client, err := NewClient(Config{Name: "orders-api", Settings: settings, Logger: &recordingLogger{}, Metrics: &recordingMetrics{}})
-		assert.NoError(t, err)
-		assert.NotNil(t, client)
-	})
-
-	t.Run("loads each value from the environment under the prefix of the upstream", func(t *testing.T) {
-		var serviceConfig struct {
-			OrdersRetry Settings `envPrefix:"ORDERS_API_RETRY_"`
-		}
-		t.Setenv("ORDERS_API_RETRY_MAXIMUM_ATTEMPTS", "5")
-		t.Setenv("ORDERS_API_RETRY_ATTEMPT_TIMEOUT", "1s")
-		t.Setenv("ORDERS_API_RETRY_INITIAL_BACKOFF", "100ms")
-		t.Setenv("ORDERS_API_RETRY_MAXIMUM_BACKOFF", "10s")
-		t.Setenv("ORDERS_API_RETRY_JITTER", "0.5")
-		t.Setenv("ORDERS_API_RETRY_MAXIMUM_DRAINED_BODY_BYTES", "0")
-
-		err := config.LoadFromEnvironment(&serviceConfig)
-
-		require.NoError(t, err)
-		assert.Equal(t, Settings{
-			MaximumAttempts:         5,
-			AttemptTimeout:          time.Second,
-			InitialBackoff:          100 * time.Millisecond,
-			MaximumBackoff:          10 * time.Second,
-			Jitter:                  0.5,
-			MaximumDrainedBodyBytes: 0,
-		}, serviceConfig.OrdersRetry)
 	})
 }
 

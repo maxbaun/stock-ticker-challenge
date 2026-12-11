@@ -40,7 +40,7 @@ func newRefresherTestWithInterval(t *testing.T, interval time.Duration, errs map
 		Logger:    test.logger,
 		Metrics:   test.metrics,
 		Refresher: test.upstream,
-		Symbols:   []Symbol{mustParseSymbol(t, "MSFT"), mustParseSymbol(t, "AAPL")},
+		Symbol:    mustParseSymbol(t, "MSFT"),
 	})
 	require.NoError(t, err)
 	test.refresher = refresher
@@ -73,33 +73,33 @@ func mustParseSymbol(t *testing.T, value string) Symbol {
 
 func TestNewRefresher(t *testing.T) {
 	t.Run("returns an error when the interval is 0", func(t *testing.T) {
-		_, err := NewRefresher(RefresherConfig{Symbols: []Symbol{mustParseSymbol(t, "MSFT")}})
+		_, err := NewRefresher(RefresherConfig{Symbol: mustParseSymbol(t, "MSFT")})
 
 		assert.EqualError(t, err, "the refresh interval must be more than 0")
 	})
 
-	t.Run("returns an error when there are no symbols", func(t *testing.T) {
+	t.Run("returns an error when there is no symbol", func(t *testing.T) {
 		_, err := NewRefresher(RefresherConfig{Interval: REFRESH_INTERVAL})
 
-		assert.EqualError(t, err, "the refresher has no symbols")
+		assert.EqualError(t, err, "the refresher has no symbol")
 	})
 }
 
 func TestRefresher_Run(t *testing.T) {
-	t.Run("refreshes each symbol once at start", func(t *testing.T) {
+	t.Run("refreshes the symbol once at start", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			test := newRefresherTest(t, nil)
 
 			stop := test.start(t)
 			defer stop()
 
-			assert.Equal(t, []string{"MSFT", "AAPL"}, test.upstream.refreshedSymbols())
-			assert.Equal(t, 2, test.metrics.succeeded)
+			assert.Equal(t, []string{"MSFT"}, test.upstream.refreshedSymbols())
+			assert.Equal(t, 1, test.metrics.succeeded)
 			assert.Len(t, test.metrics.passCompleted, 1)
 		})
 	})
 
-	t.Run("refreshes each symbol again after the interval", func(t *testing.T) {
+	t.Run("refreshes the symbol again after the interval", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			test := newRefresherTest(t, nil)
 			stop := test.start(t)
@@ -108,25 +108,12 @@ func TestRefresher_Run(t *testing.T) {
 			time.Sleep(REFRESH_INTERVAL)
 			synctest.Wait()
 
-			assert.Equal(t, []string{"MSFT", "AAPL", "MSFT", "AAPL"}, test.upstream.refreshedSymbols())
+			assert.Equal(t, []string{"MSFT", "MSFT"}, test.upstream.refreshedSymbols())
 			assert.Len(t, test.metrics.passCompleted, 2)
 		})
 	})
 
-	t.Run("continues with the next symbol when one fails", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, map[string]error{"MSFT": errors.New("rejected")})
-
-			stop := test.start(t)
-			defer stop()
-
-			assert.Equal(t, []string{"MSFT", "AAPL"}, test.upstream.refreshedSymbols())
-			assert.Equal(t, 1, test.metrics.failed)
-			assert.Equal(t, 1, test.metrics.succeeded)
-		})
-	})
-
-	t.Run("logs each failed symbol once at error level", func(t *testing.T) {
+	t.Run("logs a failed refresh once at error level, and counts it", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			test := newRefresherTest(t, map[string]error{"MSFT": errors.New("rejected")})
 
@@ -134,6 +121,7 @@ func TestRefresher_Run(t *testing.T) {
 			defer stop()
 
 			assert.Equal(t, []string{"refresh failed symbol=MSFT error=rejected"}, test.logger.errorLines())
+			assert.Equal(t, 1, test.metrics.failed)
 		})
 	})
 
@@ -147,10 +135,8 @@ func TestRefresher_Run(t *testing.T) {
 	})
 }
 
-func allSymbolsFail() map[string]error {
-	rejected := errors.New("rejected")
-
-	return map[string]error{"MSFT": rejected, "AAPL": rejected}
+func refreshFails() map[string]error {
+	return map[string]error{"MSFT": errors.New("rejected")}
 }
 
 func sleepAndWait(duration time.Duration) {
@@ -161,7 +147,7 @@ func sleepAndWait(duration time.Duration) {
 func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 	t.Run("retries the first pass after 5s, then 10s, then 20s, while each pass fails", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, allSymbolsFail())
+			test := newRefresherTest(t, refreshFails())
 			stop := test.start(t)
 			defer stop()
 			require.Equal(t, 1, test.metrics.passes())
@@ -181,7 +167,7 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 
 	t.Run("does not wait more than 5 minutes between first-load retries", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, allSymbolsFail())
+			test := newRefresherTest(t, refreshFails())
 			stop := test.start(t)
 			defer stop()
 
@@ -197,7 +183,7 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 
 	t.Run("does not wait more than the interval between first-load retries", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTestWithInterval(t, 7*time.Second, allSymbolsFail())
+			test := newRefresherTestWithInterval(t, 7*time.Second, refreshFails())
 			stop := test.start(t)
 			defer stop()
 
@@ -211,7 +197,7 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 
 	t.Run("waits the interval after the first pass that loads prices", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, allSymbolsFail())
+			test := newRefresherTest(t, refreshFails())
 			stop := test.start(t)
 			defer stop()
 			test.upstream.setErrors(nil)
@@ -231,7 +217,7 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 			test := newRefresherTest(t, nil)
 			stop := test.start(t)
 			defer stop()
-			test.upstream.setErrors(allSymbolsFail())
+			test.upstream.setErrors(refreshFails())
 
 			sleepAndWait(REFRESH_INTERVAL)
 			require.Equal(t, 2, test.metrics.passes())
@@ -245,7 +231,7 @@ func TestRefresher_Run_FirstLoadRetry(t *testing.T) {
 
 	t.Run("logs each first-load retry at warn level with the wait", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, allSymbolsFail())
+			test := newRefresherTest(t, refreshFails())
 			stop := test.start(t)
 			defer stop()
 
@@ -268,9 +254,9 @@ func TestRefresher_PricesLoaded(t *testing.T) {
 		})
 	})
 
-	t.Run("returns nil after a pass that loaded a symbol", func(t *testing.T) {
+	t.Run("returns nil after a refresh that loaded prices", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, map[string]error{"MSFT": errors.New("rejected")})
+			test := newRefresherTest(t, nil)
 			stop := test.start(t)
 			defer stop()
 
@@ -280,7 +266,7 @@ func TestRefresher_PricesLoaded(t *testing.T) {
 
 	t.Run("returns nil after a retry that loads prices", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			test := newRefresherTest(t, allSymbolsFail())
+			test := newRefresherTest(t, refreshFails())
 			stop := test.start(t)
 			defer stop()
 			require.Error(t, test.refresher.PricesLoaded(t.Context()))
@@ -292,10 +278,9 @@ func TestRefresher_PricesLoaded(t *testing.T) {
 		})
 	})
 
-	t.Run("returns an error after a pass in which all symbols failed", func(t *testing.T) {
+	t.Run("returns an error after a refresh that failed", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			rejected := errors.New("rejected")
-			test := newRefresherTest(t, map[string]error{"MSFT": rejected, "AAPL": rejected})
+			test := newRefresherTest(t, refreshFails())
 			stop := test.start(t)
 			defer stop()
 
