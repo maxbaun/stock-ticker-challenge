@@ -11,7 +11,6 @@ import (
 
 type scriptedResponse struct {
 	statusCode int
-	retryAfter string
 	err        error
 
 	body string
@@ -40,28 +39,15 @@ func (body *trackedBody) Close() error {
 type scriptedTransport struct {
 	responses      []scriptedResponse
 	requests       []*http.Request
-	sentBodies     []string
 	responseBodies []*trackedBody
 }
 
 func (transport *scriptedTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	transport.requests = append(transport.requests, request)
 
-	sentBody := ""
-	if request.Body != nil {
-		content, _ := io.ReadAll(request.Body)
-		sentBody = string(content)
-	}
-	transport.sentBodies = append(transport.sentBodies, sentBody)
-
 	scripted := transport.responses[min(len(transport.requests)-1, len(transport.responses)-1)]
 	if scripted.err != nil {
 		return nil, scripted.err
-	}
-
-	header := http.Header{}
-	if scripted.retryAfter != "" {
-		header.Set("Retry-After", scripted.retryAfter)
 	}
 
 	content := scripted.body
@@ -77,7 +63,7 @@ func (transport *scriptedTransport) RoundTrip(request *http.Request) (*http.Resp
 	body := &trackedBody{reader: strings.NewReader(content)}
 	transport.responseBodies = append(transport.responseBodies, body)
 
-	return &http.Response{StatusCode: scripted.statusCode, Header: header, Body: body, ContentLength: contentLength, Request: request}, nil
+	return &http.Response{StatusCode: scripted.statusCode, Header: http.Header{}, Body: body, ContentLength: contentLength, Request: request}, nil
 }
 
 type transportFunc func(request *http.Request) (*http.Response, error)
