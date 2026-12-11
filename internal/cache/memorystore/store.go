@@ -18,7 +18,7 @@ type Metrics interface {
 }
 
 type Settings struct {
-	MaximumEntries int `default:"1000" env:"MAXIMUM_ENTRIES"`
+	MaximumEntries int
 }
 
 type Config struct {

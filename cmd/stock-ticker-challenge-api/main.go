@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -20,24 +21,34 @@ import (
 	"stock-ticker-challenge/internal/stockticker"
 )
 
-type Config struct {
-	ServiceName string `default:"stock-ticker-challenge-api" env:"SERVICE_NAME"`
+const (
+	HEALTH_CHECK_TIMEOUT       = time.Second
+	REQUEST_COMPLETION_TIMEOUT = 15 * time.Second
+	RESPONSE_MAX_AGE           = time.Minute
+	SERVICE_NAME               = "stock-ticker-challenge-api"
+)
 
+var httpServerSettings = httpserver.Settings{
+	IdleTimeout:       120 * time.Second,
+	MaximumBodyBytes:  1 << 20,
+	ReadHeaderTimeout: 5 * time.Second,
+	ReadTimeout:       10 * time.Second,
+	WriteTimeout:      15 * time.Second,
+}
+
+type Config struct {
 	APIPort     string `default:"5000" env:"API_PORT"`
 	HealthPort  string `default:"5001" env:"HEALTH_PORT"`
 	MetricsPort string `default:"5002" env:"METRICS_PORT"`
 
-	EndpointRemovalDelay     time.Duration `default:"5s" env:"ENDPOINT_REMOVAL_DELAY"`
-	HealthCheckTimeout       time.Duration `default:"1s" env:"HEALTH_CHECK_TIMEOUT"`
-	RequestCompletionTimeout time.Duration `default:"15s" env:"REQUEST_COMPLETION_TIMEOUT"`
+	ShutdownDelay time.Duration `default:"5s" env:"SHUTDOWN_DELAY"`
 
-	AlphaVantage   alphaVantageConfig `envPrefix:"ALPHA_VANTAGE_"`
-	NumberOfDays   int                `env:"NDAYS"`
-	ResponseMaxAge time.Duration      `default:"60s" env:"RESPONSE_MAX_AGE"`
-	Symbol         string             `env:"SYMBOL"`
+	AlphaVantage         alphavantage.Settings `envPrefix:"ALPHA_VANTAGE_"`
+	NumberOfDays         int                   `default:"7" env:"NDAYS"`
+	PriceRefreshInterval time.Duration         `default:"2h" env:"PRICE_REFRESH_INTERVAL"`
+	Symbol               string                `default:"MSFT" env:"SYMBOL"`
 
-	HTTPServer httpserver.Settings `envPrefix:"HTTP_SERVER_"`
-	Log        logging.Settings    `envPrefix:"LOG_"`
+	Log logging.Settings `envPrefix:"LOG_"`
 }
 
 func main() {
@@ -56,11 +67,7 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	if err := cfg.validateTimeouts(); err != nil {
-		return err
-	}
-
-	runCtx, cancel := lifecycle.WithDelayedCancel(ctx, cfg.EndpointRemovalDelay)
+	runCtx, cancel := lifecycle.WithDelayedCancel(ctx, cfg.ShutdownDelay)
 	defer cancel()
 
 	logger, err := logging.New(os.Stdout, cfg.Log, requestid.LogAttributes)
@@ -80,60 +87,49 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("config: NDAYS: %w", err)
 	}
 
-	if err := cfg.AlphaVantage.validate(); err != nil {
-		return err
+	if cfg.PriceRefreshInterval <= 0 {
+		return errors.New("config: PRICE_REFRESH_INTERVAL must be more than 0")
 	}
 
-	alphaVantageClient, err := newAlphaVantageClient(cfg.AlphaVantage, logger, metrics)
+	alphaVantage := newAlphaVantageConfig(cfg.AlphaVantage, cfg.PriceRefreshInterval)
+
+	alphaVantageClient, err := newAlphaVantageClient(alphaVantage, logger, metrics)
 	if err != nil {
 		return err
 	}
 
-	var priceReader stockticker.PriceReader = alphaVantageClient
-	components := []lifecycle.Component{}
-	var livenessChecks, readinessChecks []health.Check
+	cachedClient, err := newCachedClient(alphaVantage, alphaVantageClient, logger, metrics)
+	if err != nil {
+		return err
+	}
 
-	if cfg.AlphaVantage.CacheEnabled {
-		cachedClient, err := newCachedClient(cfg.AlphaVantage, alphaVantageClient, logger, metrics)
-		if err != nil {
-			return err
-		}
-		priceReader = cachedClient
-
-		if cfg.AlphaVantage.CacheRefreshInterval > 0 {
-			refresher, err := stockticker.NewRefresher(stockticker.RefresherConfig{
-				Interval:  cfg.AlphaVantage.CacheRefreshInterval,
-				Logger:    logger.With("component", "price-refresher"),
-				Metrics:   metrics.PriceRefresh(),
-				Refresher: cachedClient,
-				Symbols:   []stockticker.Symbol{symbol},
-			})
-			if err != nil {
-				return err
-			}
-
-			components = append(components, lifecycle.Component{Name: "price-refresher", Run: refresher.Run})
-			livenessChecks = append(livenessChecks, health.CheckFunction{Name: "price-refresher", Function: refresher.LastPassIsRecent})
-			readinessChecks = append(readinessChecks, health.CheckFunction{Name: "price-refresher", Function: refresher.PricesLoaded})
-		}
-	} else {
-		logger.Info("cache off, each request calls Alpha Vantage")
+	refresher, err := stockticker.NewRefresher(stockticker.RefresherConfig{
+		Interval:  cfg.PriceRefreshInterval,
+		Logger:    logger.With("component", "price-refresher"),
+		Metrics:   metrics.PriceRefresh(),
+		Refresher: cachedClient,
+		Symbol:    symbol,
+	})
+	if err != nil {
+		return err
 	}
 
 	stockTicker := stockticker.NewHandler(stockticker.HandlerConfig{
 		Days:           days,
 		Logger:         logger.With("component", "stock-ticker"),
 		Metrics:        metrics.StockTicker(),
-		ResponseMaxAge: cfg.ResponseMaxAge,
-		Service:        stockticker.NewService(priceReader),
+		ResponseMaxAge: RESPONSE_MAX_AGE,
+		Service:        stockticker.NewService(cachedClient),
 		Symbol:         symbol,
 	})
 
 	api := http.NewServeMux()
-	registerRoutes(api, cfg, stockTicker)
+	registerRoutes(api, stockTicker)
 
-	liveness := health.New(logger.With("component", "livez"), cfg.HealthCheckTimeout, metrics.Health(), livenessChecks...)
-	readiness := health.New(logger.With("component", "readyz"), cfg.HealthCheckTimeout, metrics.Health(), readinessChecks...)
+	liveness := health.New(logger.With("component", "livez"), HEALTH_CHECK_TIMEOUT, metrics.Health(),
+		health.CheckFunction{Name: "price-refresher", Function: refresher.LastPassIsRecent})
+	readiness := health.New(logger.With("component", "readyz"), HEALTH_CHECK_TIMEOUT, metrics.Health(),
+		health.CheckFunction{Name: "price-refresher", Function: refresher.PricesLoaded})
 
 	apiLogger := logger.With("component", "api")
 
@@ -147,8 +143,8 @@ func run(ctx context.Context) error {
 		},
 		Logger:          apiLogger,
 		PanicMetrics:    metrics.HTTPServer(),
-		ShutdownTimeout: cfg.RequestCompletionTimeout,
-		Settings:        cfg.HTTPServer,
+		ShutdownTimeout: REQUEST_COMPLETION_TIMEOUT,
+		Settings:        httpServerSettings,
 	}
 
 	healthServer := &httpserver.Server{
@@ -156,8 +152,8 @@ func run(ctx context.Context) error {
 		Handler:         health.Probes(liveness, health.UnavailableAfter(ctx, readiness)),
 		Logger:          logger.With("component", "health"),
 		PanicMetrics:    metrics.HTTPServer(),
-		ShutdownTimeout: cfg.RequestCompletionTimeout,
-		Settings:        cfg.HTTPServer,
+		ShutdownTimeout: REQUEST_COMPLETION_TIMEOUT,
+		Settings:        httpServerSettings,
 	}
 
 	metricsServer := &httpserver.Server{
@@ -165,15 +161,14 @@ func run(ctx context.Context) error {
 		Handler:         metrics.Server(),
 		Logger:          logger.With("component", "metrics"),
 		PanicMetrics:    metrics.HTTPServer(),
-		ShutdownTimeout: cfg.RequestCompletionTimeout,
-		Settings:        cfg.HTTPServer,
+		ShutdownTimeout: REQUEST_COMPLETION_TIMEOUT,
+		Settings:        httpServerSettings,
 	}
 
-	components = append(components,
+	return lifecycle.Run(runCtx, logger,
+		lifecycle.Component{Name: "price-refresher", Run: refresher.Run},
 		lifecycle.Component{Name: "api", Run: apiServer.Run},
 		lifecycle.Component{Name: "health", Run: healthServer.Run},
 		lifecycle.Component{Name: "metrics", Run: metricsServer.Run},
 	)
-
-	return lifecycle.Run(runCtx, logger, components...)
 }

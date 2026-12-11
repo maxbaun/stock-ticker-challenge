@@ -33,9 +33,9 @@ const (
 )
 
 type Settings struct {
-	LoadTimeout  time.Duration `default:"12s" env:"LOAD_TIMEOUT"`
-	StoreTimeout time.Duration `default:"1s" env:"STORE_TIMEOUT"`
-	TimeToLive   time.Duration `default:"1h" env:"TIME_TO_LIVE"`
+	LoadTimeout  time.Duration
+	StoreTimeout time.Duration
+	TimeToLive   time.Duration
 }
 
 type Config struct {

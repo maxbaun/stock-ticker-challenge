@@ -11,11 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"stock-ticker-challenge/internal/alphavantage"
-	"stock-ticker-challenge/internal/cache"
-	"stock-ticker-challenge/internal/cache/memorystore"
 	"stock-ticker-challenge/internal/config"
-	"stock-ticker-challenge/internal/httplimit"
-	"stock-ticker-challenge/internal/httpretry"
+	"stock-ticker-challenge/internal/logging"
 	"stock-ticker-challenge/internal/stockticker"
 )
 
@@ -25,7 +22,7 @@ func TestRun(t *testing.T) {
 		t.Setenv("API_PORT", "0")
 		t.Setenv("HEALTH_PORT", "0")
 		t.Setenv("METRICS_PORT", "0")
-		t.Setenv("ENDPOINT_REMOVAL_DELAY", "0s")
+		t.Setenv("SHUTDOWN_DELAY", "0s")
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
@@ -39,11 +36,11 @@ func TestRun(t *testing.T) {
 		t.Setenv("API_PORT", "0")
 		t.Setenv("HEALTH_PORT", "0")
 		t.Setenv("METRICS_PORT", "0")
-		t.Setenv("ENDPOINT_REMOVAL_DELAY", "soon")
+		t.Setenv("SHUTDOWN_DELAY", "soon")
 
 		err := run(context.Background())
 
-		assert.EqualError(t, err, `load config: failed to set field EndpointRemovalDelay from env ENDPOINT_REMOVAL_DELAY: time: invalid duration "soon"`)
+		assert.EqualError(t, err, `load config: failed to set field ShutdownDelay from env SHUTDOWN_DELAY: time: invalid duration "soon"`)
 	})
 
 	t.Run("returns an error when the log level is unknown", func(t *testing.T) {
@@ -67,69 +64,20 @@ func TestRun(t *testing.T) {
 		t.Setenv("API_PORT", fmt.Sprint(port))
 		t.Setenv("HEALTH_PORT", "0")
 		t.Setenv("METRICS_PORT", "0")
-		t.Setenv("ENDPOINT_REMOVAL_DELAY", "0s")
+		t.Setenv("SHUTDOWN_DELAY", "0s")
 
 		err = run(context.Background())
 
 		assert.EqualError(t, err, fmt.Sprintf("api: http server listen error: listen tcp :%d: bind: address already in use", port))
 	})
 
-	t.Run("starts with the cache off", func(t *testing.T) {
+	t.Run("returns an error when the price refresh interval is 0", func(t *testing.T) {
 		setRequiredEnvironment(t)
-		t.Setenv("API_PORT", "0")
-		t.Setenv("HEALTH_PORT", "0")
-		t.Setenv("METRICS_PORT", "0")
-		t.Setenv("ENDPOINT_REMOVAL_DELAY", "0s")
-		t.Setenv("ALPHA_VANTAGE_CACHE_ENABLED", "false")
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-
-		err := run(ctx)
-
-		assert.NoError(t, err)
-	})
-
-	t.Run("starts with the price refresher", func(t *testing.T) {
-		setRequiredEnvironment(t)
-		t.Setenv("API_PORT", "0")
-		t.Setenv("HEALTH_PORT", "0")
-		t.Setenv("METRICS_PORT", "0")
-		t.Setenv("ENDPOINT_REMOVAL_DELAY", "0s")
-		t.Setenv("ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL", "30m")
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-
-		err := run(ctx)
-
-		assert.NoError(t, err)
-	})
-
-	t.Run("returns an error when the refresh interval is not less than the time to live", func(t *testing.T) {
-		setRequiredEnvironment(t)
-		t.Setenv("ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL", "1h")
+		t.Setenv("PRICE_REFRESH_INTERVAL", "0s")
 
 		err := run(context.Background())
 
-		assert.EqualError(t, err, "config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL must be less than ALPHA_VANTAGE_CACHE_TIME_TO_LIVE")
-	})
-
-	t.Run("returns an error when the refresh interval is set and the cache is off", func(t *testing.T) {
-		setRequiredEnvironment(t)
-		t.Setenv("ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL", "30m")
-		t.Setenv("ALPHA_VANTAGE_CACHE_ENABLED", "false")
-
-		err := run(context.Background())
-
-		assert.EqualError(t, err, "config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL needs ALPHA_VANTAGE_CACHE_ENABLED=true")
-	})
-
-	t.Run("returns an error when the timeouts do not fit inside each other", func(t *testing.T) {
-		setRequiredEnvironment(t)
-		t.Setenv("ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT", "20s")
-
-		err := run(context.Background())
-
-		assert.EqualError(t, err, "config: HTTP_SERVER_WRITE_TIMEOUT (15s) must be more than ALPHA_VANTAGE_CACHE_LOAD_TIMEOUT (20s)")
+		assert.EqualError(t, err, "config: PRICE_REFRESH_INTERVAL must be more than 0")
 	})
 
 	t.Run("returns an error when SYMBOL is not valid", func(t *testing.T) {
@@ -151,22 +99,45 @@ func TestRun(t *testing.T) {
 		assert.EqualError(t, err, "config: NDAYS: the number of days is not valid: it must be from 1 to 100, but it is 101")
 	})
 
-	t.Run("returns an error that names each required setting that is not set", func(t *testing.T) {
+	t.Run("returns an error when the API key is not set", func(t *testing.T) {
 		t.Setenv("ALPHA_VANTAGE_API_KEY", "")
 		t.Setenv("SYMBOL", "")
 		t.Setenv("NDAYS", "")
 
 		err := run(context.Background())
 
-		assert.EqualError(t, err, "load config: ALPHA_VANTAGE_API_KEY is not set in the environment\n"+
-			"NDAYS is not set in the environment\n"+
-			"SYMBOL is not set in the environment")
+		assert.EqualError(t, err, "load config: ALPHA_VANTAGE_API_KEY is not set in the environment")
 	})
 }
 
 func TestConfig(t *testing.T) {
-	t.Run("loads with only the required settings, with the cache on and a time to live of 1 hour", func(t *testing.T) {
+	t.Run("loads with only the required settings", func(t *testing.T) {
 		setRequiredEnvironment(t)
+		var cfg Config
+
+		err := config.LoadFromEnvironment(&cfg)
+
+		require.NoError(t, err)
+		assert.Equal(t, Config{
+			APIPort:     "5000",
+			HealthPort:  "5001",
+			MetricsPort: "5002",
+
+			ShutdownDelay: 5 * time.Second,
+
+			AlphaVantage:         alphavantage.Settings{APIKey: "test-key", BaseURL: "https://www.alphavantage.co"},
+			NumberOfDays:         7,
+			PriceRefreshInterval: 2 * time.Hour,
+			Symbol:               "MSFT",
+
+			Log: logging.Settings{Format: "text", Level: "info"},
+		}, cfg)
+	})
+
+	t.Run("uses MSFT and 7 days when SYMBOL and NDAYS are not set", func(t *testing.T) {
+		t.Setenv("ALPHA_VANTAGE_API_KEY", "test-key")
+		t.Setenv("SYMBOL", "")
+		t.Setenv("NDAYS", "")
 		var cfg Config
 
 		err := config.LoadFromEnvironment(&cfg)
@@ -174,42 +145,29 @@ func TestConfig(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "MSFT", cfg.Symbol)
 		assert.Equal(t, 7, cfg.NumberOfDays)
-		assert.Equal(t, time.Minute, cfg.ResponseMaxAge)
-		assert.Equal(t, alphaVantageConfig{
-			Cache: cache.Settings{
-				LoadTimeout:  12 * time.Second,
-				StoreTimeout: time.Second,
-				TimeToLive:   time.Hour,
-			},
-			CacheEnabled: true,
-			CacheStore:   memorystore.Settings{MaximumEntries: 1000},
-			Client: alphavantage.Settings{
-				APIKey:  "test-key",
-				BaseURL: "https://www.alphavantage.co",
-			},
-			RateLimit: httplimit.Settings{Burst: 1, RequestsPerSecond: 1},
-			Retry: httpretry.Settings{
-				AttemptTimeout:          3 * time.Second,
-				InitialBackoff:          200 * time.Millisecond,
-				Jitter:                  0.2,
-				MaximumAttempts:         3,
-				MaximumBackoff:          2 * time.Second,
-				MaximumDrainedBodyBytes: 65536,
-			},
-		}, cfg.AlphaVantage)
 	})
 
-	t.Run("loads the cache and the cache store settings under the same CACHE_ prefix", func(t *testing.T) {
+	t.Run("loads each optional setting from its variable", func(t *testing.T) {
 		setRequiredEnvironment(t)
-		t.Setenv("ALPHA_VANTAGE_CACHE_TIME_TO_LIVE", "30m")
-		t.Setenv("ALPHA_VANTAGE_CACHE_MAXIMUM_ENTRIES", "50")
+		t.Setenv("ALPHA_VANTAGE_URL", "http://localhost:18080")
+		t.Setenv("PRICE_REFRESH_INTERVAL", "30m")
+		t.Setenv("SHUTDOWN_DELAY", "0s")
 		var cfg Config
 
 		err := config.LoadFromEnvironment(&cfg)
 
 		require.NoError(t, err)
-		assert.Equal(t, 30*time.Minute, cfg.AlphaVantage.Cache.TimeToLive)
-		assert.Equal(t, 50, cfg.AlphaVantage.CacheStore.MaximumEntries)
+		assert.Equal(t, "http://localhost:18080", cfg.AlphaVantage.BaseURL)
+		assert.Equal(t, 30*time.Minute, cfg.PriceRefreshInterval)
+		assert.Equal(t, time.Duration(0), cfg.ShutdownDelay)
+	})
+}
+
+func TestNewAlphaVantageConfig(t *testing.T) {
+	t.Run("keeps prices in the cache for 2 refresh intervals", func(t *testing.T) {
+		alphaVantage := newAlphaVantageConfig(alphavantage.Settings{}, 30*time.Minute)
+
+		assert.Equal(t, time.Hour, alphaVantage.Cache.TimeToLive)
 	})
 }
 

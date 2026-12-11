@@ -13,22 +13,18 @@ import (
 )
 
 const MSFT_SEVEN_DAYS_BODY = `{
-  "results": [
-    {
-      "symbol": "MSFT",
-      "as_of": "2026-12-09",
-      "number_of_days": 7,
-      "average_closing_price": 419.4214,
-      "daily_closes": [
-        {"date": "2026-12-09", "closing_price": 420.55},
-        {"date": "2026-12-08", "closing_price": 418.1},
-        {"date": "2026-12-05", "closing_price": 421.3},
-        {"date": "2026-12-04", "closing_price": 419.75},
-        {"date": "2026-12-03", "closing_price": 422},
-        {"date": "2026-12-02", "closing_price": 417.85},
-        {"date": "2026-12-01", "closing_price": 416.4}
-      ]
-    }
+  "symbol": "MSFT",
+  "as_of": "2026-12-09",
+  "number_of_days": 7,
+  "average_closing_price": 419.4214,
+  "daily_closes": [
+    {"date": "2026-12-09", "closing_price": 420.55},
+    {"date": "2026-12-08", "closing_price": 418.1},
+    {"date": "2026-12-05", "closing_price": 421.3},
+    {"date": "2026-12-04", "closing_price": 419.75},
+    {"date": "2026-12-03", "closing_price": 422},
+    {"date": "2026-12-02", "closing_price": 417.85},
+    {"date": "2026-12-01", "closing_price": 416.4}
   ]
 }`
 

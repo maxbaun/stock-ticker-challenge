@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -15,32 +14,41 @@ import (
 	"stock-ticker-challenge/internal/stockticker"
 )
 
-const DAILY_CLOSES_CACHE_NAME = "alpha-vantage-daily-closes"
+const (
+	CACHE_LOAD_TIMEOUT                      = 12 * time.Second
+	CACHE_MAXIMUM_ENTRIES                   = 1
+	CACHE_STORE_TIMEOUT                     = time.Second
+	DAILY_CLOSES_CACHE_NAME                 = "alpha-vantage-daily-closes"
+	REFRESH_INTERVALS_IN_CACHE_TIME_TO_LIVE = 2
+)
 
 type alphaVantageConfig struct {
-	Cache                cache.Settings        `envPrefix:"CACHE_"`
-	CacheEnabled         bool                  `default:"true" env:"CACHE_ENABLED"`
-	CacheRefreshInterval time.Duration         `env:"CACHE_REFRESH_INTERVAL" optional:"true"`
-	CacheStore           memorystore.Settings  `envPrefix:"CACHE_"`
-	Client               alphavantage.Settings `envPrefix:""`
-	RateLimit            httplimit.Settings    `envPrefix:"RATE_LIMIT_"`
-	Retry                httpretry.Settings    `envPrefix:"RETRY_"`
+	Cache      cache.Settings
+	CacheStore memorystore.Settings
+	Client     alphavantage.Settings
+	RateLimit  httplimit.Settings
+	Retry      httpretry.Settings
 }
 
-func (cfg alphaVantageConfig) validate() error {
-	if cfg.CacheRefreshInterval == 0 {
-		return nil
+func newAlphaVantageConfig(client alphavantage.Settings, refreshInterval time.Duration) alphaVantageConfig {
+	return alphaVantageConfig{
+		Cache: cache.Settings{
+			LoadTimeout:  CACHE_LOAD_TIMEOUT,
+			StoreTimeout: CACHE_STORE_TIMEOUT,
+			TimeToLive:   REFRESH_INTERVALS_IN_CACHE_TIME_TO_LIVE * refreshInterval,
+		},
+		CacheStore: memorystore.Settings{MaximumEntries: CACHE_MAXIMUM_ENTRIES},
+		Client:     client,
+		RateLimit:  httplimit.Settings{Burst: 1, RequestsPerSecond: 1},
+		Retry: httpretry.Settings{
+			AttemptTimeout:          3 * time.Second,
+			InitialBackoff:          200 * time.Millisecond,
+			Jitter:                  0.2,
+			MaximumAttempts:         3,
+			MaximumBackoff:          2 * time.Second,
+			MaximumDrainedBodyBytes: 64 << 10,
+		},
 	}
-
-	if !cfg.CacheEnabled {
-		return errors.New("config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL needs ALPHA_VANTAGE_CACHE_ENABLED=true")
-	}
-
-	if cfg.CacheRefreshInterval >= cfg.Cache.TimeToLive {
-		return errors.New("config: ALPHA_VANTAGE_CACHE_REFRESH_INTERVAL must be less than ALPHA_VANTAGE_CACHE_TIME_TO_LIVE")
-	}
-
-	return nil
 }
 
 func newAlphaVantageClient(cfg alphaVantageConfig, logger *slog.Logger, metrics *metrics.Metrics) (*alphavantage.Client, error) {

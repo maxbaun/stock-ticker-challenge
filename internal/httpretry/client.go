@@ -25,12 +25,12 @@ type Metrics interface {
 }
 
 type Settings struct {
-	AttemptTimeout          time.Duration `default:"3s" env:"ATTEMPT_TIMEOUT"`
-	InitialBackoff          time.Duration `default:"200ms" env:"INITIAL_BACKOFF"`
-	Jitter                  float64       `default:"0.2" env:"JITTER"`
-	MaximumAttempts         int           `default:"3" env:"MAXIMUM_ATTEMPTS"`
-	MaximumBackoff          time.Duration `default:"2s" env:"MAXIMUM_BACKOFF"`
-	MaximumDrainedBodyBytes int64         `default:"65536" env:"MAXIMUM_DRAINED_BODY_BYTES"`
+	AttemptTimeout          time.Duration
+	InitialBackoff          time.Duration
+	Jitter                  float64
+	MaximumAttempts         int
+	MaximumBackoff          time.Duration
+	MaximumDrainedBodyBytes int64
 }
 
 type Config struct {

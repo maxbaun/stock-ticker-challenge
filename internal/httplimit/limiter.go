@@ -14,8 +14,8 @@ type Metrics interface {
 }
 
 type Settings struct {
-	Burst             int     `default:"1" env:"BURST"`
-	RequestsPerSecond float64 `default:"1" env:"REQUESTS_PER_SECOND"`
+	Burst             int
+	RequestsPerSecond float64
 }
 
 type Config struct {

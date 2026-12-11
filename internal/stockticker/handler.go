@@ -32,10 +32,6 @@ type handler struct {
 	config HandlerConfig
 }
 
-type summariesResponse struct {
-	Results []summaryResponse `json:"results"`
-}
-
 type summaryResponse struct {
 	Symbol              string               `json:"symbol"`
 	AsOf                string               `json:"as_of"`
@@ -72,7 +68,7 @@ func (handler *handler) ServeHTTP(response http.ResponseWriter, request *http.Re
 
 	response.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int(handler.config.ResponseMaxAge.Seconds())))
 	response.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(response).Encode(summariesResponse{Results: []summaryResponse{toSummaryResponse(summary)}}); err != nil {
+	if err := json.NewEncoder(response).Encode(toSummaryResponse(summary)); err != nil {
 		handler.config.Logger.DebugContext(ctx, "response write failed", "error", err)
 	}
 }

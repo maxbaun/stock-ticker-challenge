@@ -6,11 +6,8 @@ import (
 	"os"
 	"reflect"
 	"strconv"
-	"strings"
 	"time"
 )
-
-const LIST_SEPARATOR = ","
 
 func LoadFromEnvironment(target any) error {
 	value := reflect.ValueOf(target)
@@ -89,15 +86,6 @@ func setField(field reflect.Value, value string) error {
 		return nil
 	}
 
-	if field.Type() == reflect.TypeFor[[]string]() {
-		items, err := listItems(value)
-		if err != nil {
-			return err
-		}
-		field.Set(reflect.ValueOf(items))
-		return nil
-	}
-
 	switch field.Kind() {
 	case reflect.String:
 		field.SetString(value)
@@ -129,19 +117,4 @@ func setField(field reflect.Value, value string) error {
 		return fmt.Errorf("unsupported field type: %s", field.Kind())
 	}
 	return nil
-}
-
-func listItems(value string) ([]string, error) {
-	var items []string
-	for item := range strings.SplitSeq(value, LIST_SEPARATOR) {
-		if trimmed := strings.TrimSpace(item); trimmed != "" {
-			items = append(items, trimmed)
-		}
-	}
-
-	if len(items) == 0 {
-		return nil, errors.New("the list has no items")
-	}
-
-	return items, nil
 }
