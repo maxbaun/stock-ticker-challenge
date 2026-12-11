@@ -109,6 +109,7 @@ Prometheus reads the metrics on port `5002`. The main metrics:
 | `price_refresh_last_pass_timestamp_seconds` | Time of the last refresh |
 | `stock_price_age_seconds` | Age of the newest close that the API returned |
 | `cache_requests_total` | Cache reads: `hit`, `stale` or `miss` |
+| `health_check_healthy` | Result of each health check: `1` or `0` |
 
 Recommended alerts:
 
