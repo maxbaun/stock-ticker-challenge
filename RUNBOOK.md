@@ -18,11 +18,11 @@
 
    | Log line | Cause |
    |---|---|
-   | `load config: ALPHA_VANTAGE_API_KEY is not set in the environment` | The Secret has no key. |
-   | `refresh failed` with `rate limited: We have detected your API key` | The daily quota is used up. |
-   | `refresh failed` with `rate limited: ... spreading out your free API requests` | Too many calls in one second, for example two pods at start. |
-   | `refresh failed` with `Alpha Vantage rejected the request: ...` and other text | The key is not valid or the endpoint needs a premium key. |
-   | `refresh failed` with `send request to Alpha Vantage` or `Alpha Vantage returned status` | Alpha Vantage or the network is down. |
+   | `load config: ALPHA_VANTAGE_API_KEY is not set in the environment` | The Secret has no key |
+   | `refresh failed` with `rate limited: We have detected your API key` | The daily quota is used up |
+   | `refresh failed` with `rate limited: ... spreading out your free API requests` | Too many calls in one second |
+   | `refresh failed` with `Alpha Vantage rejected the request: ...` and other text | The key is not valid or the endpoint needs a premium key |
+   | `refresh failed` with `send request to Alpha Vantage` or `Alpha Vantage returned status` | Alpha Vantage or the network is down |
 
 2. Check readiness:
 
